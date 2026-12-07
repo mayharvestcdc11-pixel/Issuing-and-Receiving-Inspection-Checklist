@@ -284,7 +284,7 @@ body { min-height:100vh; }
     <button class="ghost" id="printBtn">Print</button>
   </div>
 </header>
-<nav class="views noprint" aria-label="Views"><button type="button" class="on" data-view="form"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span>Inspection form</span></button><button type="button" data-view="days"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Daily records</span></button><button type="button" data-view="sheet"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Combined report</span></button><button type="button" data-view="doc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Document control</span></button></nav>
+<nav class="views noprint" aria-label="Views"><button type="button" class="on" data-view="form"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span>Inspection form</span></button><button type="button" data-view="days"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Daily records</span></button><button type="button" data-view="sheet"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Acknowledgement receipt</span></button><button type="button" data-view="doc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Document control</span></button></nav>
 <div class="layout"><div class="main" id="viewForm">
 
 <section class="card">
@@ -418,7 +418,7 @@ body { min-height:100vh; }
 </div>
 <div class="main" id="viewSheet" hidden>
   <section class="card noprint">
-    <h2>Combined report</h2>
+    <h2>Acknowledgement receipt</h2>
     <p class="note" style="margin-bottom:12px">Pinagsasama ang mga na-submit na inspection (details ng truck, internal reefer van temperature, at agreement ng trucker kasama ang pirma niya) sa isang printable na report. Maraming trucks ang magkakasama sa isang papel.</p>
     <div class="grid" style="align-items:end">
       <div><label for="sFrom">From date</label><input type="date" id="sFrom"></div>
@@ -875,7 +875,7 @@ function renderSheet(){
   $("#sheetCount").textContent=rows.length?`${rows.length} truck${rows.length===1?"":"s"} · ${pages} sheet${pages===1?"":"s"} (${per} per sheet) · ${a}${a===b?"":" to "+b}`:"No records match these filters.";
   const out=$("#sheetOut");out.style.setProperty("--pw",P.w);out.style.setProperty("--ph",P.h);
   if(!rows.length){out.innerHTML='<p class="note noprint" style="padding:24px;text-align:center">Walang record sa mga napiling filters. Palitan ang dates sa taas.</p>';return}
-  const hd=`<table class="sh"><tr><td class="lg"><img src="${LOGO}" alt=""><b>MAY HARVEST<br>CORPORATION</b></td><td class="tt">ISSUING AND RECEIVING<br>INSPECTION CHECKLIST<small>Combined truck temperature &amp; trucker acknowledgement report</small></td><td class="dc"><table><tr><td>Doc. Code</td><td class="b">${e(dc.code)}</td><td>Eff. Date</td><td class="b">${e(fmtUp(dc.effDate))}</td></tr><tr><td>Rev. No.</td><td class="b">${e(dc.rev)}</td><td>Rev. Date</td><td class="b">${e(fmtUp(dc.revDate))}</td></tr><tr><td>Date</td><td class="b" colspan="3">${e(a)}${a===b?"":" to "+e(b)}</td></tr></table></td></tr></table>`;
+  const hd=`<table class="sh"><tr><td class="lg"><img src="${LOGO}" alt=""><b>MAY HARVEST<br>CORPORATION</b></td><td class="tt">ISSUING AND RECEIVING<br>INSPECTION CHECKLIST<small>Acknowledgement receipt &amp; internal reefer van temperature</small></td><td class="dc"><table><tr><td>Doc. Code</td><td class="b">${e(dc.code)}</td><td>Eff. Date</td><td class="b">${e(fmtUp(dc.effDate))}</td></tr><tr><td>Rev. No.</td><td class="b">${e(dc.rev)}</td><td>Rev. Date</td><td class="b">${e(fmtUp(dc.revDate))}</td></tr><tr><td>Date</td><td class="b" colspan="3">${e(a)}${a===b?"":" to "+e(b)}</td></tr></table></td></tr></table>`;
   let html="";
   for(let pg=0;pg<pages;pg++){
     const slice=rows.slice(pg*per,pg*per+per);
