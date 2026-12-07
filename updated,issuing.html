@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QAC032-04 Issuing & Receiving Inspection</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#e4eee7;--surface:#ffffff;--ink:#15291e;--muted:#4f6958;--line:#b8cfbf;--accent:#246b43;--accent-soft:#cfe3d5;--accent-ink:#174d30;--pass:#1e7b4f;--fail:#b3261e;--failbg:#fdecea;--passbg:#e6f4ec}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101b14;--surface:#192a20;--ink:#e6f1e9;--muted:#a2b7a8;--line:#344b3b;--accent:#3b8a5c;--accent-soft:#294633;--accent-ink:#b2e0c0;--pass:#52c28a;--fail:#ff8a80;--failbg:#3a1d1b;--passbg:#14301f}}
@@ -261,6 +262,10 @@ body { min-height:100vh; }
   .wrap>.layout { gap:22px; }
 }
 
+.sync-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:.8rem;font-weight:700;background:var(--surface);color:var(--ink);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
+.sync-pill[data-state="online"]{border-color:var(--pass);color:var(--pass);background:var(--passbg)}
+.sync-pill[data-state="syncing"]{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-soft)}
+.sync-pill[data-state="offline"]{border-color:var(--fail);color:var(--fail);background:var(--failbg)}
 </style>
 </head>
 <body>
@@ -274,6 +279,7 @@ body { min-height:100vh; }
     </div>
   </div>
   <div class="actions noprint">
+    <button type="button" class="sync-pill" id="syncBadge" data-state="syncing" title="Click to sync with Cloud Database">🔄 Connecting...</button>
     <button class="ghost" id="newBtn">New form</button>
     <button class="ghost" id="printBtn">Print</button>
   </div>
@@ -447,7 +453,7 @@ body { min-height:100vh; }
     <p class="note" id="docPrev" style="margin-top:12px"></p>
     <h3 style="font-size:.95rem;margin:18px 0 6px">Revision history</h3>
     <div class="tw"><table id="docHist" style="min-width:560px"><thead><tr><th>Doc. code</th><th>Rev. no.</th><th>Rev. date</th><th>Effectivity date</th><th>Reason for revision</th><th>Saved on</th><th>Records</th></tr></thead><tbody></tbody></table></div>
-    <p class="note">Nakaka-save ang bawat inspection record kasama ang document version na ginamit noong na-submit ito, kaya hindi nagbabago ang lumang records kapag nag-update ng revision. Ang bagong forms at ang monitoring summary ay gagamit ng pinakabagong version. Naka-store ito sa browser na ito lang.</p>
+    <p class="note">Nakaka-save ang bawat inspection record kasama ang document version na ginamit noong na-submit ito, kaya hindi nagbabago ang lumang records kapag nag-update ng revision. Ang bagong forms at ang monitoring summary ay gagamit ng pinakabagong version. Awtomatikong naka-sync sa Cloud Database at naka-backup sa browser na ito.</p>
   </section>
 </div>
 <aside class="card log noprint" aria-label="Truck log">
@@ -456,7 +462,7 @@ body { min-height:100vh; }
   <ul id="recsP" class="rl"></ul>
   <h3>Dispatched today <span class="note" id="cDone"></span></h3>
   <ul id="recsD" class="rl"></ul>
-  <p class="note">Submit a form to register the truck under Pending. Open it again after loading and enter the Finished loading or Departure time; it then moves to Dispatched. Past days are under Daily records. Data is stored in this browser only.</p>
+  <p class="note">Submit a form to register the truck under Pending. Open it again after loading and enter the Finished loading or Departure time; it then moves to Dispatched. Past days are under Daily records. Records sync automatically across devices via Cloud Database (with local offline backup).</p>
 </aside>
 </div>
 </div>
@@ -466,11 +472,14 @@ body { min-height:100vh; }
 const A=["Only safety devices or stickers are present.","Inside wall, flooring, and ceiling are clean without strong unpleasant and discernible off-odor, without any signs of mold growth.","Inside walls and ceilings are completely sealed, no rust or holes.","No sign of rodent or insect infestation or harborage.","Installed clean, complete and stain-free plastic curtains.","No personal or transport-related materials inside the truck (tires, shoes, chemicals, rugs, etc.).","Refrigeration equipment is clean and well maintained.","General appearance in presentable condition and no rust.","With clean and sanitized pallet.","Light bulb with cover.","Door is properly locked and sealed.","Incoming crates are not too soiled."];
 const B=["Issued valid health certificate.","Driver / crew without wounds, cuts, sores and/or illness (otherwise, not allowed to work in activities that require contact with products).","Wears prescribed clean uniform (driver / helper).","Trucker with available hand sanitizer/alcohol and clean rubberized boots, masks, and hair cap for use.","Male crews sport clean, neatly trimmed hair.","No form of jewelry worn.","Crews with long unshaved beard and mustache are fully covered.","Nails are clean, properly trimmed, and non-polished.","No evidence of eating, gum chewing, or smoking in the van."];
 const KEY="qac032_04_records";
+const DELKEY="qac032_04_deleted";
+function loadDeleted(){try{const a=JSON.parse(localStorage.getItem(DELKEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+function markDeleted(id){if(!id)return;const a=loadDeleted();if(!a.includes(id))a.push(id);try{localStorage.setItem(DELKEY,JSON.stringify(a.slice(-500)))}catch(e){}}
 const DOCKEY="qac032_04_doc";
 const DOCDEF={code:"QAC032",rev:"04",revDate:"2023-05-29",effDate:"2023-06-01",reason:""};
 const MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
 function loadDoc(){try{const o=JSON.parse(localStorage.getItem(DOCKEY)||"null");return Object.assign({},DOCDEF,o||{})}catch(e){return Object.assign({},DOCDEF)}}
-function storeDoc(o){try{localStorage.setItem(DOCKEY,JSON.stringify(o));return true}catch(e){return false}}
+function storeDoc(o){try{const v=Object.assign({},o,{updatedAt:o.updatedAt||Date.now()});localStorage.setItem(DOCKEY,JSON.stringify(v));if(window.mhcIssuingSync)window.mhcIssuingSync.push();return true}catch(e){return false}}
 const isoP=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?{y:+m[1],m:+m[2],d:+m[3]}:null};
 const fmtLong=v=>{const x=isoP(v);return x?`${MON[x.m-1]} ${String(x.d).padStart(2,"0")}, ${x.y}`:(v||"")};
 const fmtUp=v=>{const x=isoP(v);return x?`${String(x.d).padStart(2,"0")} ${MON[x.m-1].toUpperCase()} ${x.y}`:(v||"")};
@@ -478,7 +487,7 @@ const formNo=o=>o.code+"-"+o.rev;
 const docOf=d=>(d&&d.doc)?Object.assign({},DOCDEF,d.doc):loadDoc();
 const HKEY="qac032_04_dochist";
 function loadHist(){try{return JSON.parse(localStorage.getItem(HKEY)||"[]")}catch(e){return[]}}
-function storeHist(h){try{localStorage.setItem(HKEY,JSON.stringify(h))}catch(e){}}
+function storeHist(h){try{localStorage.setItem(HKEY,JSON.stringify(h));if(window.mhcIssuingSync)window.mhcIssuingSync.push()}catch(e){}}
 const sameDoc=(a,b)=>a.code===b.code&&a.rev===b.rev&&a.revDate===b.revDate&&a.effDate===b.effDate;
 function renderDocInfo(){
   const o=loadDoc(),box=(l,v)=>`<div><label>${l}</label><strong>${esc(v)||"&ndash;"}</strong></div>`;
@@ -578,7 +587,7 @@ function needType(scroll){
 }
 
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){return []}}
-function store(list){try{localStorage.setItem(KEY,JSON.stringify(list));return true}catch(e){return false}}
+function store(list){try{localStorage.setItem(KEY,JSON.stringify(list));if(window.mhcIssuingSync)window.mhcIssuingSync.push();return true}catch(e){return false}}
 let toastT;function toast(m,ms){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),ms||2200)}
 const ymd=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const isDone=d=>!!(d.t&&(d.t.time2||d.t.time3||d.t.read2||d.t.read3));
@@ -770,8 +779,8 @@ function save(){
   data.doc=(prev&&prev.data&&prev.data.doc)||loadDoc();
   if(!String(data.f.plate||"").trim()){toast("Enter the truck plate number first");$("#plate").focus();return}
   const dev=$("#badge").classList.contains("ng");let list=load();
-  if(editingId&&list.some(r=>r.id===editingId)){list=list.map(r=>r.id===editingId?{id:r.id,ts:r.ts,dev,data}:r)}
-  else{list.unshift({id:"r"+Date.now(),ts:Date.now(),dev,data})}
+  if(editingId&&list.some(r=>r.id===editingId)){list=list.map(r=>r.id===editingId?{id:r.id,ts:r.ts,updatedAt:Date.now(),dev,data}:r)}
+  else{list.unshift({id:"r"+Date.now(),ts:Date.now(),updatedAt:Date.now(),dev,data})}
   const ok=store(list);
   toast(ok?`${data.f.plate} logged as ${isDone(data)?"done":"pending loading"}`:"Could not save in this browser");
   if(ok)fresh();
@@ -794,7 +803,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.day){day=t.dataset.day;renderDays()}
   if(t.dataset.del!==undefined){readRows();state.rows.splice(+t.dataset.del,1);renderRows();update()}
   if(t.dataset.open){const r=load().find(x=>x.id===t.dataset.open);if(r){editingId=r.id;apply(r.data);setView("form");renderRecs();scrollTo({top:0,behavior:"smooth"})}}
-  if(t.dataset.rm){if(confirm("Delete this record?")){store(load().filter(x=>x.id!==t.dataset.rm));if(editingId===t.dataset.rm)editingId=null;renderRecs()}}
+  if(t.dataset.rm){if(confirm("Delete this record?")){markDeleted(t.dataset.rm);store(load().filter(x=>x.id!==t.dataset.rm));if(editingId===t.dataset.rm)editingId=null;renderRecs()}}
 });
 function addRows(n){readRows();for(let k=0;k<n;k++)state.rows.push({});renderRows();update()}
 $("#addRow").onclick=()=>{addRows(1);const r=document.querySelectorAll("#tP tbody tr");r[r.length-1].querySelector("input").focus()};
@@ -822,7 +831,7 @@ $("#docSave").onclick=()=>{
   if(all){store(load().map(r=>{r.data.doc=Object.assign({},o);return r}));$("#dApplyAll").checked=false}
   applyDoc();toast(all?"Saved and applied to all records":"Document control saved");
 };
-$("#docReset").onclick=()=>{if(confirm("Reset to the default document details?")){storeDoc(DOCDEF);storeHist([]);fillDocForm();applyDoc();toast("Reset to default")}};
+$("#docReset").onclick=()=>{if(confirm("Reset to the default document details?")){storeDoc(Object.assign({},DOCDEF,{updatedAt:Date.now()}));storeHist([]);fillDocForm();applyDoc();toast("Reset to default")}};
 $("#dayPick").onchange=e=>{if(e.target.value){day=e.target.value;renderDays()}};
 $("#dayPrint").onclick=()=>print();
 $("#dayCsv").onclick=dayCsv;
@@ -914,7 +923,15 @@ function setPad(k,url){
 document.querySelectorAll("[data-pad]").forEach(initPad);
 document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>clearPad(b.dataset.clr));
 
+if($("#syncBadge"))$("#syncBadge").onclick=()=>{if(window.mhcIssuingSync)window.mhcIssuingSync.pull(false)};
+window.mhcIssuingApplyCloud=()=>{
+  renderRecs();
+  applyDoc();
+  if(view==="days")renderDays();
+  if(view==="sheet")renderSheet();
+};
 state.rows=Array.from({length:5},()=>({}));renderRows();fresh();renderRecs();applyDoc();setView("form");
 </script>
+<script src="cloud-sync.js"></script>
 </body>
 </html>
