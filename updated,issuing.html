@@ -383,7 +383,7 @@ body { min-height:100vh; }
 <section class="card">
   <p>I, <input id="agree" data-f style="width:min(100%,280px);display:inline-block" aria-label="Name"> hereby agree that all the products we received are in good order and condition. May Harvest Corporation is not liable for any spoilage, damage and discrepancy after leaving the company premises.</p>
   <div class="sig">
-    <div><label for="insp">Inspected by</label><input id="insp" data-f><div class="sigpad"><div class="box" data-pad="insp"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="insp">Clear signature</button></div><p>Production line inspector (sign over printed name)</p></div>
+    <div><label for="inspSel">Inspected by</label><select id="inspSel" aria-label="Inspected by"><option value="">Select personnel</option><option>SENITA, ANNABEL</option><option>VIGO, ALICA</option><option>PASCUAL, JONALYN</option><option>NALOG, HANIESA</option><option>BANTILING, JENNY ROSE</option><option>FIGUEROA, GRACE</option><option>TABIOS, MARIEL</option><option>ANAPI, MARK PAUL</option><option>CRUZ, DEANN CHRISTIAN</option><option>PARCELA, SUNDER</option><option>AURELIO, IRISH</option><option>NANQUILADA, ROSE</option><option>DELA CRUZ, ISHIKAWA YUKI</option><option>SERRANO, CLYDE AXL</option><option>STA.CRUZ, GERELLA NICA</option><option>ALVEZ, SHARMAIGNE</option><option value="__OTHER__">Others (specify)</option></select><input id="insp" data-f placeholder="Specify inspector name" hidden style="margin-top:6px"><div class="sigpad"><div class="box" data-pad="insp"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="insp">Clear signature</button></div><p>Production line inspector (sign over printed name)</p></div>
     <div><label for="chk">Checked by</label><input id="chk" data-f><div class="sigpad"><div class="box" data-pad="chk"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="chk">Clear signature</button></div><p>Authorized warehouse personnel (sign over printed name)</p></div>
     <div><label for="ack">Acknowledged by</label><input id="ack" data-f><div class="sigpad"><div class="box" data-pad="ack"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="ack">Clear signature</button></div><p>Truck crew / driver (sign over printed name)</p></div>
   </div>
@@ -574,6 +574,7 @@ function apply(d){
   if(d.f&&d.f.std)setRadio("std",d.f.std);
   if(!checked("std"))setRadio("std","-5");
   Object.keys(SG).forEach(k=>setPad(k,d.sg&&d.sg[k]));
+  syncInspUI();
   update();
 }
 function setType(v){state.type=v;document.querySelectorAll("#type button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$("#type").classList.remove("bad");$("#typeReq").style.display=v?"none":"block"}
@@ -923,6 +924,28 @@ function setPad(k,url){
 document.querySelectorAll("[data-pad]").forEach(initPad);
 document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>clearPad(b.dataset.clr));
 
+const INSPECTORS=["SENITA, ANNABEL","VIGO, ALICA","PASCUAL, JONALYN","NALOG, HANIESA","BANTILING, JENNY ROSE","FIGUEROA, GRACE","TABIOS, MARIEL","ANAPI, MARK PAUL","CRUZ, DEANN CHRISTIAN","PARCELA, SUNDER","AURELIO, IRISH","NANQUILADA, ROSE","DELA CRUZ, ISHIKAWA YUKI","SERRANO, CLYDE AXL","STA.CRUZ, GERELLA NICA","ALVEZ, SHARMAIGNE"];
+function syncInspUI(){
+  const sel=$("#inspSel"),inp=$("#insp");
+  if(!sel||!inp)return;
+  const v=(inp.value||"").trim();
+  if(!v){sel.value="";inp.hidden=true;sel.classList.remove("noprint");}
+  else if(INSPECTORS.includes(v)){sel.value=v;inp.hidden=true;sel.classList.remove("noprint");}
+  else{sel.value="__OTHER__";inp.hidden=false;sel.classList.add("noprint");}
+}
+if($("#inspSel"))$("#inspSel").addEventListener("change",()=>{
+  const sel=$("#inspSel"),inp=$("#insp");
+  if(sel.value==="__OTHER__"){
+    inp.hidden=false;
+    sel.classList.add("noprint");
+    if(INSPECTORS.includes(inp.value.trim()))inp.value="";
+    inp.focus();
+  }else{
+    inp.value=sel.value;
+    inp.hidden=true;
+    sel.classList.remove("noprint");
+  }
+});
 if($("#syncBadge"))$("#syncBadge").onclick=()=>{if(window.mhcIssuingSync)window.mhcIssuingSync.pull(false)};
 window.mhcIssuingApplyCloud=()=>{
   renderRecs();
