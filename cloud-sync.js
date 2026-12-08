@@ -10,6 +10,8 @@
   const DOC_KEY = 'qac032_04_doc';
   const HIST_KEY = 'qac032_04_dochist';
   const DEL_KEY = 'qac032_04_deleted';
+  const RESET_KEY = 'qac032_04_reset_at';
+  const PIN_KEY = 'qac032_04_qa_pin';
   const META_KEY = 'qac032_04_sync_meta';
 
   const SUPABASE_URL = 'https://zzwouavtmikgcjbgxuxm.supabase.co';
@@ -143,14 +145,17 @@
         delList.push(id);
       }
     }
-    const deletedIds = delList.slice(-500);
+    const deletedIds = delList.slice(-2000);
     const activeDelSet = new Set(deletedIds);
+    const resetAt = Math.max(Number(local.resetAt) || 0, Number(incoming.resetAt) || 0);
 
     const recordMap = new Map();
     const absorbRecord = (r) => {
       if (!r || !r.id) return;
       const id = String(r.id);
       if (activeDelSet.has(id)) return;
+      const recTs = Math.max(Number(r.updatedAt || 0), Number(r.ts || 0));
+      if (resetAt > 0 && recTs <= resetAt) return;
       if (!recordMap.has(id)) {
         recordMap.set(id, r);
         return;
@@ -198,27 +203,42 @@
     }
     const docHist = Array.from(histMap.values()).sort((a, b) => Number(a.at || 0) - Number(b.at || 0));
 
+    const locPin = local.qaPin && typeof local.qaPin === 'object' && local.qaPin.hash ? local.qaPin : null;
+    const incPin = incoming.qaPin && typeof incoming.qaPin === 'object' && incoming.qaPin.hash ? incoming.qaPin : null;
+    let qaPin = locPin || incPin || null;
+    if (locPin && incPin) {
+      qaPin = Number(incPin.updatedAt || 0) > Number(locPin.updatedAt || 0) ? incPin : locPin;
+    }
+
     const norm = (p) => JSON.stringify({
       records: Array.isArray(p.records) ? p.records : [],
       doc: p.doc && typeof p.doc === 'object' ? p.doc : null,
       docHist: Array.isArray(p.docHist) ? p.docHist : [],
-      deletedIds: Array.isArray(p.deletedIds) ? p.deletedIds : []
+      deletedIds: Array.isArray(p.deletedIds) ? p.deletedIds : [],
+      resetAt: Number(p.resetAt) || 0,
+      qaPin: p.qaPin && typeof p.qaPin === 'object' && p.qaPin.hash ? { hash: p.qaPin.hash, updatedAt: Number(p.qaPin.updatedAt) || 0 } : null
     });
 
-    const merged = { records, doc, docHist, deletedIds };
+    const merged = { records, doc, docHist, deletedIds, resetAt, qaPin };
     const mergedJson = norm(merged);
     const changedLocal = mergedJson !== norm(local);
     const needsPush = mergedJson !== norm(incoming);
 
-    return { records, doc, docHist, deletedIds, changedLocal, needsPush };
+    return { records, doc, docHist, deletedIds, resetAt, qaPin, changedLocal, needsPush };
   }
 
   function readLocalPayload() {
+    let resetAt = 0;
+    if (hasWindow()) {
+      try { resetAt = Number(localStorage.getItem(RESET_KEY) || 0) || 0; } catch (_) {}
+    }
     return {
       records: readJson(RECORDS_KEY, []),
       doc: readJson(DOC_KEY, null),
       docHist: readJson(HIST_KEY, []),
       deletedIds: readJson(DEL_KEY, []),
+      resetAt,
+      qaPin: readJson(PIN_KEY, null),
       lastUpdated: getLocalTimestamp()
     };
   }
@@ -230,6 +250,8 @@
       doc: loc.doc && typeof loc.doc === 'object' ? loc.doc : null,
       docHist: Array.isArray(loc.docHist) ? loc.docHist : [],
       deletedIds: Array.isArray(loc.deletedIds) ? loc.deletedIds : [],
+      resetAt: Number(loc.resetAt) || 0,
+      qaPin: loc.qaPin && typeof loc.qaPin === 'object' && loc.qaPin.hash ? loc.qaPin : null,
       lastUpdated: nowIso || new Date().toISOString()
     };
   }
@@ -331,6 +353,10 @@
         if (merged.doc) writeJson(DOC_KEY, merged.doc);
         writeJson(HIST_KEY, merged.docHist);
         writeJson(DEL_KEY, merged.deletedIds);
+        if (hasWindow()) {
+          try { localStorage.setItem(RESET_KEY, String(merged.resetAt || 0)); } catch (_) {}
+        }
+        if (merged.qaPin) writeJson(PIN_KEY, merged.qaPin);
         if (incoming.lastUpdated) setLocalTimestamp(incoming.lastUpdated);
         if (hasWindow() && typeof window.mhcIssuingApplyCloud === 'function') {
           window.mhcIssuingApplyCloud();
@@ -339,7 +365,7 @@
       if (merged.needsPush) {
         shouldPushAfter = true;
       }
-    } else if (connected && (local.records.length || local.doc || local.docHist.length)) {
+    } else if (connected && (local.records.length || local.doc || local.docHist.length || local.resetAt > 0 || local.qaPin)) {
       shouldPushAfter = true;
     }
 
