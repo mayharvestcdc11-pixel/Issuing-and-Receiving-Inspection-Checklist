@@ -336,6 +336,16 @@ body { min-height:100vh; }
 .pdf-form-root .opt.sel{font-weight:900;color:#000;text-decoration:underline;background:#e3e3e3;border:2px solid #000}
 .pdf-form-root .opt.sel .bx{border-width:2px;font-size:13px;line-height:10px}
 .pdf-form-root .gen{font-size:8px;color:#555;margin:6px 0 0}
+.sig-auto-note{margin-top:4px;font-size:.78rem;font-weight:600;color:var(--pass)}
+.sig-reg-pad{max-width:520px}
+.sig-reg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:14px;margin-top:12px}
+.sig-reg-card{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.sig-reg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sig-reg-name{font-weight:700;font-size:.92rem;line-height:1.25;word-break:break-word}
+.sig-reg-role{font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);white-space:nowrap}
+.sig-reg-imgbox{background:#fff;border:1px solid var(--line);border-radius:6px;height:104px;display:flex;align-items:center;justify-content:center;padding:6px;overflow:hidden}
+.sig-reg-imgbox img{max-width:100%;max-height:100%;object-fit:contain}
+.sig-reg-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto}
 </style>
 </head>
 <body>
@@ -354,7 +364,7 @@ body { min-height:100vh; }
     <button class="ghost" id="printBtn">Print</button>
   </div>
 </header>
-<nav class="views noprint" aria-label="Views"><button type="button" class="on" data-view="form"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span>Inspection form</span></button><button type="button" data-view="days"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Daily records</span></button><button type="button" data-view="sheet"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Acknowledgement receipt</span></button><button type="button" data-view="doc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Document control</span></button></nav>
+<nav class="views noprint" aria-label="Views"><button type="button" class="on" data-view="form"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span>Inspection form</span></button><button type="button" data-view="days"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Daily records</span></button><button type="button" data-view="sheet"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Acknowledgement receipt</span></button><button type="button" data-view="sigs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Signature registry</span></button><button type="button" data-view="doc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Document control</span></button></nav>
 <div class="layout"><div class="main" id="viewForm">
 
 <section class="card">
@@ -453,8 +463,8 @@ body { min-height:100vh; }
 <section class="card">
   <p>I, <input id="agree" data-f style="width:min(100%,280px);display:inline-block" aria-label="Name"> hereby agree that all the products we received are in good order and condition. May Harvest Corporation is not liable for any spoilage, damage and discrepancy after leaving the company premises.</p>
   <div class="sig">
-    <div><label for="inspSel">Inspected by</label><select id="inspSel" aria-label="Inspected by"><option value="">Select personnel</option><option>SENITA, ANNABEL</option><option>VIGO, ALICA</option><option>PASCUAL, JONALYN</option><option>NALOG, HANIESA</option><option>BANTILING, JENNY ROSE</option><option>FIGUEROA, GRACE</option><option>TABIOS, MARIEL</option><option>ANAPI, MARK PAUL</option><option>CRUZ, DEANN CHRISTIAN</option><option>PARCELA, SUNDER</option><option>AURELIO, IRISH</option><option>NANQUILADA, ROSE</option><option>DELA CRUZ, ISHIKAWA YUKI</option><option>SERRANO, CLYDE AXL</option><option>STA.CRUZ, GERELLA NICA</option><option>ALVEZ, SHARMAIGNE</option><option value="__OTHER__">Others (specify)</option></select><input id="insp" data-f placeholder="Specify inspector name" hidden style="margin-top:6px"><div class="sigpad"><div class="box" data-pad="insp"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="insp">Clear signature</button></div><p>Production line inspector (sign over printed name)</p></div>
-    <div><label for="chkSel">Checked by</label><select id="chkSel" aria-label="Checked by"><option value="">Select personnel</option><option>Leoncio Aranilla Jr.</option><option>Jaime Palad</option><option>Ervin Cloud</option><option value="__OTHER__">Other please specify</option></select><input id="chk" data-f placeholder="Please specify name" hidden style="margin-top:6px"><div class="sigpad"><div class="box" data-pad="chk"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="chk">Clear signature</button></div><p>Authorized warehouse personnel (sign over printed name)</p></div>
+    <div><label for="inspSel">Inspected by</label><select id="inspSel" aria-label="Inspected by"><option value="">Select personnel</option><option>SENITA, ANNABEL</option><option>VIGO, ALICA</option><option>PASCUAL, JONALYN</option><option>NALOG, HANIESA</option><option>BANTILING, JENNY ROSE</option><option>FIGUEROA, GRACE</option><option>TABIOS, MARIEL</option><option>ANAPI, MARK PAUL</option><option>CRUZ, DEANN CHRISTIAN</option><option>PARCELA, SUNDER</option><option>AURELIO, IRISH</option><option>NANQUILADA, ROSE</option><option>DELA CRUZ, ISHIKAWA YUKI</option><option>SERRANO, CLYDE AXL</option><option>STA.CRUZ, GERELLA NICA</option><option>ALVEZ, SHARMAIGNE</option><option value="__OTHER__">Others (specify)</option></select><input id="insp" data-f placeholder="Specify inspector name" hidden style="margin-top:6px"><div class="sigpad"><div class="box" data-pad="insp"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="insp">Clear signature</button><div class="sig-auto-note noprint" id="inspSigNote" hidden></div></div><p>Production line inspector (sign over printed name)</p></div>
+    <div><label for="chkSel">Checked by</label><select id="chkSel" aria-label="Checked by"><option value="">Select personnel</option><option>Leoncio Aranilla Jr.</option><option>Jaime Palad</option><option>Ervin Cloud</option><option value="__OTHER__">Other please specify</option></select><input id="chk" data-f placeholder="Please specify name" hidden style="margin-top:6px"><div class="sigpad"><div class="box" data-pad="chk"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="chk">Clear signature</button><div class="sig-auto-note noprint" id="chkSigNote" hidden></div></div><p>Authorized warehouse personnel (sign over printed name)</p></div>
     <div><label for="ack">Acknowledged by</label><input id="ack" data-f><div class="sigpad"><div class="box" data-pad="ack"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="ack">Clear signature</button></div><p>Truck crew / driver (sign over printed name)</p></div>
   </div>
   <div class="ack-photo-wrap">
@@ -520,6 +530,44 @@ body { min-height:100vh; }
   </section>
   <p class="note noprint" style="margin:2px 4px 8px"><b>Preview</b> &mdash; ito mismo ang lalabas sa papel. Pindutin ang <b>Print report</b> kapag okay na.</p>
   <div id="sheetOut"></div>
+</div>
+<div class="main" id="viewSigs" hidden>
+  <section class="card">
+    <h2>Signature registry</h2>
+    <p class="note" style="margin:-6px 0 14px">I-register dito ang pirma ng mga nagmo-monitor (<b>Inspected by</b> at <b>Checked by</b>). Kapag pinili ang pangalan nila sa Inspection form, awtomatikong lalabas o mapi-paste ang naka-register nilang pirma. Awtomatiko itong naka-sync sa Cloud Database sa lahat ng device.</p>
+    <div class="grid" style="align-items:end">
+      <div><label for="sigRegRole">Role</label><select id="sigRegRole"><option value="insp">Inspected by (Production Line Inspector)</option><option value="chk">Checked by (Authorized Warehouse Personnel)</option><option value="both">Both (Inspector &amp; Checker)</option></select></div>
+      <div><label for="sigRegSel">Personnel name <span class="reqs">*</span></label><select id="sigRegSel"></select></div>
+      <div id="sigRegCustomWrap" hidden><label for="sigRegCustom">New / Custom personnel name <span class="reqs">*</span></label><input id="sigRegCustom" placeholder="e.g. DELA CRUZ, JUAN" autocomplete="off"></div>
+    </div>
+    <div class="sig-reg-pad" style="margin-top:12px">
+      <label>Signature <span class="reqs">*</span></label>
+      <div class="sigpad" style="margin-top:4px">
+        <div class="box" data-pad="reg"><canvas aria-label="Register signature"></canvas><span class="hint">Sign here</span></div>
+        <div class="actions noprint" style="margin-top:8px">
+          <button type="button" class="ghost" data-clr="reg">Clear</button>
+          <button type="button" class="ghost" id="sigRegUploadBtn">Upload signature image</button>
+          <input type="file" id="sigRegFile" accept="image/*" hidden>
+        </div>
+      </div>
+    </div>
+    <div class="actions noprint" style="margin-top:14px">
+      <button type="button" id="sigRegSave">Save registered signature</button>
+      <button type="button" class="ghost" id="sigRegCancel" hidden>Cancel edit</button>
+    </div>
+  </section>
+  <section class="card">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+      <h2 style="margin:0">Registered signatures</h2>
+      <span class="note" id="sigRegCount"></span>
+    </div>
+    <div class="grid noprint" style="margin-bottom:8px">
+      <div><label for="sigRegSearch">Search personnel</label><input type="search" id="sigRegSearch" placeholder="Search name..." autocomplete="off"></div>
+      <div><label for="sigRegFilter">Filter by role</label><select id="sigRegFilter"><option value="all">All roles</option><option value="insp">Inspected by</option><option value="chk">Checked by</option><option value="both">Both</option></select></div>
+    </div>
+    <div id="sigRegList" class="sig-reg-grid"></div>
+    <p class="note" id="sigRegEmpty" style="margin-top:10px"></p>
+  </section>
 </div>
 <div class="main" id="viewDoc" hidden>
   <section class="card">
@@ -589,7 +637,7 @@ body { min-height:100vh; }
       <strong style="font-size:1.05rem;color:var(--fail)">Reset Inspection Records (Admin / QA)</strong>
       <button type="button" class="ghost" id="rstCloseX" style="padding:4px 10px">&#10006;</button>
     </div>
-    <p class="note" style="margin:0 0 8px">Bago mag-reset, maaaring i-download muna ang PDF Folder ZIP backup. Hindi mabubura ang Document Control settings, revision history, at Admin/QA PIN.</p>
+    <p class="note" style="margin:0 0 8px">Bago mag-reset, maaaring i-download muna ang PDF Folder ZIP backup. Hindi mabubura ang Document Control settings, revision history, registered signatures, at Admin/QA PIN.</p>
     <div>
       <label class="reset-opt"><input type="radio" name="rstScope" value="range" checked> <span id="rstRangeLbl">Reset selected date/range</span></label>
       <label class="reset-opt"><input type="radio" name="rstScope" value="all"> <span id="rstAllLbl">Reset ALL saved records (authoritative cloud reset)</span></label>
@@ -711,9 +759,10 @@ function update(){
   $("#sumTxt").textContent=parts.join(" · ")+(total?" — record corrective actions above.":"");
 }
 
+const FORM_SIG_KEYS=["insp","chk","ack"];
 function collect(){
   const d={type:state.type,f:{},yn:{},rm:{},ac:{},rows:[],t:{},sg:{},ackPhoto:state.ackPhoto||"",ackPhotoAt:state.ackPhotoAt||""};
-  Object.keys(SG).forEach(k=>{if(SG[k].dirty)d.sg[k]=SG[k].cv.toDataURL("image/png")});
+  FORM_SIG_KEYS.forEach(k=>{if(SG[k]&&SG[k].dirty)d.sg[k]=SG[k].cv.toDataURL("image/png")});
   document.querySelectorAll("[data-f]").forEach(e=>d.f[e.id]=e.value);
   document.querySelectorAll("[data-yn]").forEach(b=>d.yn[b.dataset.yn]=checked(b.dataset.yn));
   document.querySelectorAll("[data-r]").forEach(e=>d.rm[e.dataset.r]=e.value);
@@ -734,7 +783,8 @@ function apply(d){
   if(!(d.f&&d.f.tempRead)&&d.t&&d.t.read0)$("#tempRead").value=d.t.read0;
   if(d.f&&d.f.std)setRadio("std",d.f.std);
   if(!checked("std"))setRadio("std","-5");
-  Object.keys(SG).forEach(k=>setPad(k,d.sg&&d.sg[k]));
+  FORM_SIG_KEYS.forEach(k=>setPad(k,d.sg&&d.sg[k]));
+  if(typeof setSigAutoNote==="function"){setSigAutoNote("insp","");setSigAutoNote("chk","");}
   state.ackPhoto=d.ackPhoto||"";
   state.ackPhotoAt=d.ackPhotoAt||"";
   if(typeof renderAckPhoto==="function")renderAckPhoto();
@@ -793,10 +843,11 @@ function renderDays(){
   $("#tDay tbody").innerHTML=rows.map(r=>{const f=r.data.f;return `<tr><td>${hhmm(r)}</td><td>${esc(r.data.type)}</td><td><strong>${esc(f.plate)}</strong></td><td>${esc(f.trucker)}</td><td>${prodList(r.data,"<br>")||"&ndash;"}</td><td>${esc(f.dr)}</td><td>${esc(f.dest)}</td><td>${esc(f.totQty)}</td><td>${tags(r)}</td><td class="noprint"><span class="actions"><button class="ghost" data-open="${r.id}">Open</button><button class="ghost" type="button" data-pdf="${r.id}">PDF</button><button class="danger" data-rm="${r.id}" aria-label="Delete">×</button></span></td></tr>`}).join("");
 }
 function setView(v){
-  view=v;$("#viewForm").hidden=v!=="form";$("#viewDays").hidden=v!=="days";$("#viewDoc").hidden=v!=="doc";$("#viewSheet").hidden=v!=="sheet";$(".log").hidden=v!=="days";$(".layout").classList.toggle("solo",v!=="days");
+  view=v;$("#viewForm").hidden=v!=="form";$("#viewDays").hidden=v!=="days";$("#viewDoc").hidden=v!=="doc";$("#viewSheet").hidden=v!=="sheet";if($("#viewSigs"))$("#viewSigs").hidden=v!=="sigs";$(".log").hidden=v!=="days";$(".layout").classList.toggle("solo",v!=="days");
   document.querySelectorAll(".views button").forEach(b=>b.classList.toggle("on",b.dataset.view===v));
   if(v==="days")renderDays();
   if(v==="doc")fillDocForm();
+  if(v==="sigs"&&typeof renderSigRegistry==="function")renderSigRegistry();
   if(v==="sheet"){if(!$("#sFrom").value&&!$("#sTo").value){$("#sFrom").value=day;$("#sTo").value=day}renderSheet()}
 }
 const prodNames=d=>(d.rows||[]).map(p=>p.item).filter(Boolean);
@@ -1266,23 +1317,89 @@ function initPad(box){
   const o={cv,c,dirty:false};SG[k]=o;
   let drawing=false,last=null;
   const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
-  cv.addEventListener("pointerdown",e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pos(e);c.beginPath();c.arc(last.x,last.y,1.5,0,7);c.fill();o.dirty=true;box.classList.add("has")});
+  cv.addEventListener("pointerdown",e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pos(e);c.beginPath();c.arc(last.x,last.y,1.5,0,7);c.fill();o.dirty=true;box.classList.add("has");if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"")});
   cv.addEventListener("pointermove",e=>{if(!drawing)return;e.preventDefault();const p=pos(e);c.beginPath();c.moveTo(last.x,last.y);c.lineTo(p.x,p.y);c.stroke();last=p});
   const end=()=>{drawing=false};
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 }
-function clearPad(k){const o=SG[k];if(!o)return;o.c.clearRect(0,0,o.cv.width,o.cv.height);o.dirty=false;o.cv.parentNode.classList.remove("has")}
+function clearPad(k){const o=SG[k];if(!o)return;o.c.clearRect(0,0,o.cv.width,o.cv.height);o.dirty=false;o.cv.parentNode.classList.remove("has");if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"")}
 function setPad(k,url){
   clearPad(k);if(!url)return;
   const o=SG[k],img=new Image();
-  img.onload=()=>{const h=img.height*o.cv.width/img.width;o.c.drawImage(img,0,Math.max(0,(o.cv.height-h)/2),o.cv.width,h);o.dirty=true;o.cv.parentNode.classList.add("has")};
+  img.onload=()=>{const scale=Math.min(o.cv.width/img.width,o.cv.height/img.height);const w=img.width*scale,h=img.height*scale;o.c.drawImage(img,(o.cv.width-w)/2,(o.cv.height-h)/2,w,h);o.dirty=true;o.cv.parentNode.classList.add("has")};
   img.src=url;
 }
 document.querySelectorAll("[data-pad]").forEach(initPad);
 document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>clearPad(b.dataset.clr));
 
+const SIGKEY="qac032_04_sig_registry";
 const INSPECTORS=["SENITA, ANNABEL","VIGO, ALICA","PASCUAL, JONALYN","NALOG, HANIESA","BANTILING, JENNY ROSE","FIGUEROA, GRACE","TABIOS, MARIEL","ANAPI, MARK PAUL","CRUZ, DEANN CHRISTIAN","PARCELA, SUNDER","AURELIO, IRISH","NANQUILADA, ROSE","DELA CRUZ, ISHIKAWA YUKI","SERRANO, CLYDE AXL","STA.CRUZ, GERELLA NICA","ALVEZ, SHARMAIGNE"];
 const CHECKERS=["Leoncio Aranilla Jr.","Jaime Palad","Ervin Cloud"];
+const normSigKey=s=>String(s||"").trim().replace(/\s+/g," ").toUpperCase();
+function loadSigRegMap(){
+  try{const m=JSON.parse(localStorage.getItem(SIGKEY)||"{}");return m&&typeof m==="object"&&!Array.isArray(m)?m:{}}catch(e){return{}}
+}
+function storeSigRegMap(map){
+  try{localStorage.setItem(SIGKEY,JSON.stringify(map));if(window.mhcIssuingSync)window.mhcIssuingSync.push();return true}catch(e){return false}
+}
+function getActiveSigs(){
+  const map=loadSigRegMap();
+  return Object.keys(map).map(k=>Object.assign({key:k},map[k])).filter(x=>x&&!x.deleted&&x.name&&x.sig).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function findRegisteredSig(name){
+  const k=normSigKey(name);if(!k)return null;
+  const map=loadSigRegMap();
+  const entry=map[k];
+  return entry&&!entry.deleted&&entry.sig?entry:null;
+}
+function setSigAutoNote(padKey,msg){
+  const el=padKey==="insp"?$("#inspSigNote"):padKey==="chk"?$("#chkSigNote"):null;
+  if(!el)return;
+  el.textContent=msg||"";
+  el.hidden=!msg;
+}
+function applyRegisteredSigFor(padKey,name,showToast){
+  const rec=findRegisteredSig(name);
+  if(rec&&rec.sig){
+    setPad(padKey,rec.sig);
+    setSigAutoNote(padKey,"✓ Registered signature auto-applied");
+    if(showToast)toast(`Registered signature applied for ${rec.name}`);
+    return true;
+  }
+  clearPad(padKey);
+  setSigAutoNote(padKey,"");
+  return false;
+}
+function getPersonnelList(role){
+  const base=role==="chk"?CHECKERS:INSPECTORS;
+  const out=base.slice();
+  const seen=new Set(out.map(normSigKey));
+  getActiveSigs().forEach(s=>{
+    if(s.role==="both"||s.role===role){
+      const k=normSigKey(s.name);
+      if(!seen.has(k)){seen.add(k);out.push(s.name);}
+    }
+  });
+  return out;
+}
+function refreshPersonnelDropdowns(){
+  const build=(selId,inpId,role,otherLbl)=>{
+    const sel=$(selId),inp=$(inpId);
+    if(!sel||!inp)return;
+    const curVal=(inp.value||"").trim();
+    const list=getPersonnelList(role);
+    sel.innerHTML='<option value="">Select personnel</option>'+
+      list.map(n=>{
+        const has=!!findRegisteredSig(n);
+        return `<option value="${esc(n)}">${esc(n)}${has?" ✓":""}</option>`;
+      }).join("")+
+      `<option value="__OTHER__">${esc(otherLbl)}</option>`;
+    syncCombo(selId,inpId,list);
+    if(curVal&&!inp.value)inp.value=curVal;
+  };
+  build("#inspSel","#insp","insp","Others (specify)");
+  build("#chkSel","#chk","chk","Other please specify");
+}
 function syncCombo(selId,inpId,list){
   const sel=$(selId),inp=$(inpId);
   if(!sel||!inp)return;
@@ -1291,32 +1408,165 @@ function syncCombo(selId,inpId,list){
   else if(list.includes(v)){sel.value=v;inp.hidden=true;sel.classList.remove("noprint");}
   else{sel.value="__OTHER__";inp.hidden=false;sel.classList.add("noprint");}
 }
-function bindCombo(selId,inpId,list){
+function bindCombo(selId,inpId,role,padKey){
   const sel=$(selId),inp=$(inpId);
   if(!sel||!inp)return;
   sel.addEventListener("change",()=>{
+    const list=getPersonnelList(role);
     if(sel.value==="__OTHER__"){
       inp.hidden=false;
       sel.classList.add("noprint");
       if(list.includes(inp.value.trim()))inp.value="";
+      clearPad(padKey);
       inp.focus();
     }else{
       inp.value=sel.value;
       inp.hidden=true;
       sel.classList.remove("noprint");
+      if(sel.value)applyRegisteredSigFor(padKey,sel.value,true);
+      else clearPad(padKey);
     }
   });
+  inp.addEventListener("change",()=>{
+    const v=(inp.value||"").trim();
+    if(v&&findRegisteredSig(v))applyRegisteredSigFor(padKey,v,true);
+  });
 }
-function syncInspUI(){syncCombo("#inspSel","#insp",INSPECTORS);}
-function syncChkUI(){syncCombo("#chkSel","#chk",CHECKERS);}
-bindCombo("#inspSel","#insp",INSPECTORS);
-bindCombo("#chkSel","#chk",CHECKERS);
+function syncInspUI(){syncCombo("#inspSel","#insp",getPersonnelList("insp"));}
+function syncChkUI(){syncCombo("#chkSel","#chk",getPersonnelList("chk"));}
+bindCombo("#inspSel","#insp","insp","insp");
+bindCombo("#chkSel","#chk","chk","chk");
+
+let editingSigKey=null;
+function roleLabel(r){return r==="chk"?"Checked by":r==="both"?"Inspector & Checker":"Inspected by"}
+function populateSigRegSelect(preserveVal){
+  const roleSel=$("#sigRegRole"),sel=$("#sigRegSel"),wrap=$("#sigRegCustomWrap"),inp=$("#sigRegCustom");
+  if(!roleSel||!sel)return;
+  const role=roleSel.value||"insp";
+  const list=role==="both"?Array.from(new Set([...getPersonnelList("insp"),...getPersonnelList("chk")])):getPersonnelList(role);
+  const prev=preserveVal!==undefined?preserveVal:sel.value;
+  sel.innerHTML='<option value="">Select personnel</option>'+
+    list.map(n=>{
+      const has=!!findRegisteredSig(n);
+      return `<option value="${esc(n)}">${esc(n)}${has?" (Registered)":""}</option>`;
+    }).join("")+
+    '<option value="__NEW__">+ Add new / custom name...</option>';
+  if(prev&&(prev==="__NEW__"||list.includes(prev)))sel.value=prev;
+  else sel.value="";
+  if(wrap)wrap.hidden=sel.value!=="__NEW__";
+  if(sel.value!=="__NEW__"&&inp)inp.value="";
+}
+function resetSigRegForm(){
+  editingSigKey=null;
+  if($("#sigRegCancel"))$("#sigRegCancel").hidden=true;
+  if($("#sigRegSave"))$("#sigRegSave").textContent="Save registered signature";
+  if($("#sigRegSel"))$("#sigRegSel").value="";
+  if($("#sigRegCustom"))$("#sigRegCustom").value="";
+  if($("#sigRegCustomWrap"))$("#sigRegCustomWrap").hidden=true;
+  clearPad("reg");
+}
+function renderSigRegistry(){
+  populateSigRegSelect();
+  const listEl=$("#sigRegList"),emptyEl=$("#sigRegEmpty"),cntEl=$("#sigRegCount");
+  if(!listEl)return;
+  const all=getActiveSigs();
+  const q=($("#sigRegSearch")?$("#sigRegSearch").value:"").trim().toLowerCase();
+  const rf=$("#sigRegFilter")?$("#sigRegFilter").value:"all";
+  const rows=all.filter(s=>{
+    const roleOk=rf==="all"||s.role===rf||(rf!=="both"&&s.role==="both");
+    const qOk=!q||s.name.toLowerCase().includes(q);
+    return roleOk&&qOk;
+  });
+  if(cntEl)cntEl.textContent=`${all.length} registered signature${all.length===1?"":"s"}`;
+  listEl.innerHTML=rows.map(s=>`<div class="sig-reg-card">
+    <div class="sig-reg-head"><span class="sig-reg-name">${esc(s.name)}</span><span class="sig-reg-role">${esc(roleLabel(s.role))}</span></div>
+    <div class="sig-reg-imgbox"><img src="${s.sig}" alt="Signature of ${esc(s.name)}"></div>
+    <div class="sig-reg-foot"><span class="note">${s.updatedAt?esc(new Date(s.updatedAt).toLocaleDateString()):""}</span><span class="actions"><button type="button" class="ghost" style="padding:4px 10px;font-size:.82rem" data-sig-edit="${esc(s.key)}">Edit</button><button type="button" class="danger" style="padding:4px 10px;font-size:.82rem" data-sig-del="${esc(s.key)}">Delete</button></span></div>
+  </div>`).join("");
+  if(emptyEl)emptyEl.textContent=rows.length?"":(all.length?"No registered signatures match your search/filter.":"Wala pang naka-register na signature. Pumili ng personnel sa taas, pumirma, at pindutin ang Save registered signature.");
+}
+if($("#sigRegRole"))$("#sigRegRole").addEventListener("change",()=>{populateSigRegSelect("");clearPad("reg");});
+if($("#sigRegSel"))$("#sigRegSel").addEventListener("change",()=>{
+  const sel=$("#sigRegSel"),wrap=$("#sigRegCustomWrap"),inp=$("#sigRegCustom");
+  if(!sel)return;
+  if(sel.value==="__NEW__"){
+    if(wrap)wrap.hidden=false;
+    clearPad("reg");
+    if(inp){inp.value="";inp.focus();}
+  }else{
+    if(wrap)wrap.hidden=true;
+    const existing=findRegisteredSig(sel.value);
+    if(existing&&existing.sig)setPad("reg",existing.sig);
+    else clearPad("reg");
+  }
+});
+if($("#sigRegUploadBtn"))$("#sigRegUploadBtn").onclick=()=>$("#sigRegFile").click();
+if($("#sigRegFile"))$("#sigRegFile").addEventListener("change",e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{setPad("reg",r.result);toast("Signature image loaded — click Save to register");};
+  r.readAsDataURL(f);
+  e.target.value="";
+});
+if($("#sigRegSave"))$("#sigRegSave").onclick=()=>{
+  const role=$("#sigRegRole").value||"insp";
+  const selVal=$("#sigRegSel").value;
+  const name=(selVal==="__NEW__"?$("#sigRegCustom").value:selVal).trim();
+  if(!name){toast("Pumili o mag-enter muna ng pangalan ng personnel",3000);return}
+  if(!SG.reg||!SG.reg.dirty){toast("Pumirma muna sa signature box bago i-save",3000);return}
+  const key=normSigKey(name);
+  const map=loadSigRegMap();
+  if(editingSigKey&&editingSigKey!==key&&map[editingSigKey]){
+    map[editingSigKey]=Object.assign({},map[editingSigKey],{deleted:true,sig:"",updatedAt:Date.now()});
+  }
+  map[key]={name,role,sig:SG.reg.cv.toDataURL("image/png"),updatedAt:Date.now(),deleted:false};
+  if(!storeSigRegMap(map)){toast("Could not save signature in this browser",3200);return}
+  refreshPersonnelDropdowns();
+  resetSigRegForm();
+  renderSigRegistry();
+  toast(`Signature registered for ${name}`);
+};
+if($("#sigRegCancel"))$("#sigRegCancel").onclick=resetSigRegForm;
+if($("#sigRegSearch"))$("#sigRegSearch").addEventListener("input",renderSigRegistry);
+if($("#sigRegFilter"))$("#sigRegFilter").addEventListener("change",renderSigRegistry);
+if($("#sigRegList"))$("#sigRegList").addEventListener("click",e=>{
+  const btn=e.target.closest("button");if(!btn)return;
+  const editK=btn.dataset.sigEdit,delK=btn.dataset.sigDel;
+  const map=loadSigRegMap();
+  if(editK&&map[editK]&&!map[editK].deleted){
+    const rec=map[editK];
+    editingSigKey=editK;
+    $("#sigRegRole").value=rec.role||"insp";
+    populateSigRegSelect(rec.name);
+    if($("#sigRegSel").value!==rec.name){
+      $("#sigRegSel").value="__NEW__";
+      $("#sigRegCustomWrap").hidden=false;
+      $("#sigRegCustom").value=rec.name;
+    }
+    setPad("reg",rec.sig);
+    $("#sigRegCancel").hidden=false;
+    $("#sigRegSave").textContent="Update registered signature";
+    scrollTo({top:0,behavior:"smooth"});
+  }else if(delK&&map[delK]){
+    const nm=map[delK].name||"this personnel";
+    if(!confirm(`Remove registered signature for ${nm}?`))return;
+    map[delK]=Object.assign({},map[delK],{deleted:true,sig:"",updatedAt:Date.now()});
+    storeSigRegMap(map);
+    if(editingSigKey===delK)resetSigRegForm();
+    refreshPersonnelDropdowns();
+    renderSigRegistry();
+    toast(`Removed registered signature for ${nm}`);
+  }
+});
+refreshPersonnelDropdowns();
 if($("#syncBadge"))$("#syncBadge").onclick=()=>{if(window.mhcIssuingSync)window.mhcIssuingSync.pull(false)};
 window.mhcIssuingApplyCloud=()=>{
   renderRecs();
   applyDoc();
+  refreshPersonnelDropdowns();
   if(view==="days")renderDays();
   if(view==="sheet")renderSheet();
+  if(view==="sigs")renderSigRegistry();
 };
 function renderAckPhoto(){
   const box=$("#ackPhotoBox"),img=$("#ackPhotoImg"),meta=$("#ackPhotoMeta"),clr=$("#btnAckClear");

@@ -12,6 +12,7 @@
   const DEL_KEY = 'qac032_04_deleted';
   const RESET_KEY = 'qac032_04_reset_at';
   const PIN_KEY = 'qac032_04_qa_pin';
+  const SIG_KEY = 'qac032_04_sig_registry';
   const META_KEY = 'qac032_04_sync_meta';
 
   const SUPABASE_URL = 'https://zzwouavtmikgcjbgxuxm.supabase.co';
@@ -210,21 +211,53 @@
       qaPin = Number(incPin.updatedAt || 0) > Number(locPin.updatedAt || 0) ? incPin : locPin;
     }
 
+    const locSigs = local.sigRegistry && typeof local.sigRegistry === 'object' && !Array.isArray(local.sigRegistry) ? local.sigRegistry : {};
+    const incSigs = incoming.sigRegistry && typeof incoming.sigRegistry === 'object' && !Array.isArray(incoming.sigRegistry) ? incoming.sigRegistry : {};
+    const sigRegistry = {};
+    const allSigKeys = Array.from(new Set([...Object.keys(locSigs), ...Object.keys(incSigs)])).sort();
+    for (const k of allSigKeys) {
+      const a = locSigs[k] && typeof locSigs[k] === 'object' ? locSigs[k] : null;
+      const b = incSigs[k] && typeof incSigs[k] === 'object' ? incSigs[k] : null;
+      if (a && b) {
+        sigRegistry[k] = Number(b.updatedAt || 0) > Number(a.updatedAt || 0) ? b : a;
+      } else if (a || b) {
+        sigRegistry[k] = a || b;
+      }
+    }
+
+    const normSigs = (obj) => {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+      const out = {};
+      Object.keys(obj).sort().forEach((k) => {
+        const v = obj[k];
+        if (!v || typeof v !== 'object') return;
+        out[k] = {
+          name: String(v.name || ''),
+          role: String(v.role || 'insp'),
+          sig: String(v.sig || ''),
+          updatedAt: Number(v.updatedAt) || 0,
+          deleted: Boolean(v.deleted)
+        };
+      });
+      return out;
+    };
+
     const norm = (p) => JSON.stringify({
       records: Array.isArray(p.records) ? p.records : [],
       doc: p.doc && typeof p.doc === 'object' ? p.doc : null,
       docHist: Array.isArray(p.docHist) ? p.docHist : [],
       deletedIds: Array.isArray(p.deletedIds) ? p.deletedIds : [],
       resetAt: Number(p.resetAt) || 0,
-      qaPin: p.qaPin && typeof p.qaPin === 'object' && p.qaPin.hash ? { hash: p.qaPin.hash, updatedAt: Number(p.qaPin.updatedAt) || 0 } : null
+      qaPin: p.qaPin && typeof p.qaPin === 'object' && p.qaPin.hash ? { hash: p.qaPin.hash, updatedAt: Number(p.qaPin.updatedAt) || 0 } : null,
+      sigRegistry: normSigs(p.sigRegistry)
     });
 
-    const merged = { records, doc, docHist, deletedIds, resetAt, qaPin };
+    const merged = { records, doc, docHist, deletedIds, resetAt, qaPin, sigRegistry };
     const mergedJson = norm(merged);
     const changedLocal = mergedJson !== norm(local);
     const needsPush = mergedJson !== norm(incoming);
 
-    return { records, doc, docHist, deletedIds, resetAt, qaPin, changedLocal, needsPush };
+    return { records, doc, docHist, deletedIds, resetAt, qaPin, sigRegistry, changedLocal, needsPush };
   }
 
   function readLocalPayload() {
@@ -239,6 +272,7 @@
       deletedIds: readJson(DEL_KEY, []),
       resetAt,
       qaPin: readJson(PIN_KEY, null),
+      sigRegistry: readJson(SIG_KEY, {}),
       lastUpdated: getLocalTimestamp()
     };
   }
@@ -252,6 +286,7 @@
       deletedIds: Array.isArray(loc.deletedIds) ? loc.deletedIds : [],
       resetAt: Number(loc.resetAt) || 0,
       qaPin: loc.qaPin && typeof loc.qaPin === 'object' && loc.qaPin.hash ? loc.qaPin : null,
+      sigRegistry: loc.sigRegistry && typeof loc.sigRegistry === 'object' && !Array.isArray(loc.sigRegistry) ? loc.sigRegistry : {},
       lastUpdated: nowIso || new Date().toISOString()
     };
   }
@@ -357,6 +392,7 @@
           try { localStorage.setItem(RESET_KEY, String(merged.resetAt || 0)); } catch (_) {}
         }
         if (merged.qaPin) writeJson(PIN_KEY, merged.qaPin);
+        writeJson(SIG_KEY, merged.sigRegistry || {});
         if (incoming.lastUpdated) setLocalTimestamp(incoming.lastUpdated);
         if (hasWindow() && typeof window.mhcIssuingApplyCloud === 'function') {
           window.mhcIssuingApplyCloud();
@@ -365,7 +401,7 @@
       if (merged.needsPush) {
         shouldPushAfter = true;
       }
-    } else if (connected && (local.records.length || local.doc || local.docHist.length || local.resetAt > 0 || local.qaPin)) {
+    } else if (connected && (local.records.length || local.doc || local.docHist.length || local.resetAt > 0 || local.qaPin || Object.keys(local.sigRegistry || {}).length)) {
       shouldPushAfter = true;
     }
 
