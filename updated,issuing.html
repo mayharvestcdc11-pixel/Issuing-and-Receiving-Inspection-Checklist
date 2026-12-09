@@ -284,10 +284,11 @@ body { min-height:100vh; }
 .reset-opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-top:6px;cursor:pointer;font-size:.9rem}
 .reset-opt input{width:auto;margin:0}
 .reset-err{color:var(--fail);font-size:.85rem;font-weight:600;margin-top:8px;min-height:1.2em}
-.pdf-render-stage{position:fixed;top:0;left:0;width:758px;background:#fff;color:#000;padding:4px;z-index:9990;pointer-events:none;font:9.5px/1.3 Arial,Helvetica,sans-serif}
+.pdf-render-stage{position:absolute;top:0;left:0;width:756px;background:#fff;color:#000;padding:0;z-index:-1;pointer-events:none;font:8.8px/1.22 Arial,Helvetica,sans-serif}
+.pdf-form-root{width:756px;max-width:756px;margin:0;padding:2px;background:#fff;color:#000;font:8.8px/1.22 Arial,Helvetica,sans-serif;text-align:left}
 .pdf-form-root *{box-sizing:border-box;color:#000}
-.pdf-form-root table{width:100%;border-collapse:collapse;background:#fff}
-.pdf-form-root td,.pdf-form-root th{border:1px solid #000;padding:2px 4px;vertical-align:middle;font-size:9px;color:#000}
+.pdf-form-root table{width:100%;min-width:0!important;border-collapse:collapse;background:#fff}
+.pdf-form-root td,.pdf-form-root th{border:1px solid #000;padding:2px 4px;vertical-align:middle;font-size:8.5px;color:#000}
 .pdf-form-root .rec{margin:0;width:100%;background:#fff}
 .pdf-form-root .hd td{padding:0}
 .pdf-form-root .hd .lg{width:21%;text-align:center;padding:4px;font-size:13px}
@@ -312,25 +313,26 @@ body { min-height:100vh; }
 .pdf-form-root .th{margin-top:6px}
 .pdf-form-root .th td{vertical-align:top;font-size:9px;line-height:1.55}
 .pdf-form-root .th u{text-decoration:none;border-bottom:1px solid #000;display:inline-block;min-width:60px;font-weight:700}
-.pdf-form-root .tall{height:34px;vertical-align:top}
-.pdf-form-root .pt td{height:18px}
-.pdf-form-root .pt th{font-size:8.5px}
-.pdf-form-root .rf td.tm{width:34%;line-height:1.7}
+.pdf-form-root .tall{height:24px;vertical-align:top}
+.pdf-form-root .pt td{height:16px}
+.pdf-form-root .pt th{font-size:8px}
+.pdf-form-root .rf td.tm{width:34%;line-height:1.55}
 .pdf-form-root .rf u{text-decoration:none;border-bottom:1px solid #000;display:inline-block;min-width:80px}
-.pdf-form-root .note{margin:3px 0;font-size:9px;color:#000}
-.pdf-form-root .agr{margin:8px 0 4px;font-size:10px}
+.pdf-form-root .note{margin:3px 0;font-size:8.5px;color:#000}
+.pdf-form-root .agr{margin:6px 0 4px;font-size:9.5px}
 .pdf-form-root .agr u{text-decoration:none;border-bottom:1px solid #000;font-weight:700}
 .pdf-form-root .agr small{font-size:8px}
 .pdf-form-root .bad{color:#b3261e}
+.pdf-form-root .sigs{break-inside:avoid;page-break-inside:avoid}
 .pdf-form-root .sigs td{border:1px solid #000;padding:3px 6px;text-align:center;width:33.3%}
 .pdf-form-root .sg .sl{font-weight:700;text-align:left}
-.pdf-form-root .sg .im{height:64px;display:flex;align-items:flex-end;justify-content:center}
-.pdf-form-root .sg .im img{max-width:100%;max-height:62px}
+.pdf-form-root .sg .im{height:48px;display:flex;align-items:flex-end;justify-content:center}
+.pdf-form-root .sg .im img{max-width:100%;max-height:46px}
 .pdf-form-root .sg .nm{border-top:1px solid #000;font-weight:700;margin-top:2px;min-height:14px}
 .pdf-form-root .sg .rl{font-weight:700}
 .pdf-form-root .sg .so{font-style:italic}
-.pdf-form-root .aph{margin-top:6px;border:1px solid #000;padding:4px 6px;display:flex;gap:10px;align-items:center}
-.pdf-form-root .aph img{width:130px;height:96px;object-fit:cover;border:1px solid #000}
+.pdf-form-root .aph{margin-top:6px;border:1px solid #000;padding:4px 6px;display:flex;gap:10px;align-items:center;break-inside:avoid;page-break-inside:avoid}
+.pdf-form-root .aph img{width:118px;height:86px;object-fit:cover;border:1px solid #000}
 .pdf-form-root .opt{display:inline-block;padding:2px 5px;border-radius:3px;color:#555}
 .pdf-form-root .opt .bx{display:inline-block;width:13px;height:13px;border:1px solid #000;margin-right:4px;vertical-align:-2px;text-align:center;font-size:11px;line-height:11px;font-weight:900;color:#000}
 .pdf-form-root .opt.sel{font-weight:900;color:#000;text-decoration:underline;background:#e3e3e3;border:2px solid #000}
@@ -981,6 +983,7 @@ function pdfFilenameFor(r,usedMap){
 }
 async function recordToPdfBlob(r){
   if(typeof window.html2pdf!=="function")throw new Error("PDF library failed to load. Check internet connection and refresh.");
+  const prevX=window.scrollX||0,prevY=window.scrollY||0;
   const stage=document.createElement("div");
   stage.className="pdf-render-stage";
   stage.innerHTML=`<div class="pdf-form-root">${buildRecordFormHtml(r)}</div>`;
@@ -988,17 +991,19 @@ async function recordToPdfBlob(r){
   try{
     const imgs=Array.from(stage.querySelectorAll("img"));
     await Promise.all(imgs.map(im=>im.complete?Promise.resolve():new Promise(res=>{im.onload=res;im.onerror=res})));
+    window.scrollTo(0,0);
     await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));
     const target=stage.querySelector(".pdf-form-root");
     return await window.html2pdf().set({
-      margin:[0.28,0.28,0.28,0.28],
+      margin:[0.25,0.28,0.25,0.28],
       image:{type:"jpeg",quality:0.92},
-      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",scrollX:0,scrollY:0,windowWidth:770},
+      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",scrollX:0,scrollY:0},
       jsPDF:{unit:"in",format:[8.5,13],orientation:"portrait"},
-      pagebreak:{mode:["avoid-all","css","legacy"]}
+      pagebreak:{mode:["css","legacy"]}
     }).from(target).outputPdf("blob");
   }finally{
     stage.remove();
+    window.scrollTo(prevX,prevY);
   }
 }
 function setPdfProg(show,pct,text,sub){
