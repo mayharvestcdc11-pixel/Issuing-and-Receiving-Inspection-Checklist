@@ -348,6 +348,14 @@ body { min-height:100vh; }
 .sig-reg-imgbox{background:#fff;border:1px solid var(--line);border-radius:6px;height:104px;display:flex;align-items:center;justify-content:center;padding:6px;overflow:hidden}
 .sig-reg-imgbox img{max-width:100%;max-height:100%;object-fit:contain}
 .sig-reg-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto}
+.pers-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px}
+.pers-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.pers-item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.pers-item-meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.pers-sig-pill{font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pers-sig-pill.ok{background:var(--passbg);color:var(--pass)}
+.pers-sig-pill.none{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.pers-item-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:auto}
 </style>
 </head>
 <body>
@@ -366,7 +374,7 @@ body { min-height:100vh; }
     <button class="ghost" id="printBtn">Print</button>
   </div>
 </header>
-<nav class="views noprint" aria-label="Views"><button type="button" class="on" data-view="form"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span>Inspection form</span></button><button type="button" data-view="days"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Daily records</span></button><button type="button" data-view="sheet"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Acknowledgement receipt</span></button><button type="button" data-view="sigs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Signature registry</span></button><button type="button" data-view="doc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Document control</span></button></nav>
+<nav class="views noprint" aria-label="Views"><button type="button" class="on" data-view="form"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span>Inspection form</span></button><button type="button" data-view="days"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Daily records</span></button><button type="button" data-view="sheet"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Acknowledgement receipt</span></button><button type="button" data-view="sigs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Personnel &amp; Signatures</span></button><button type="button" data-view="doc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Document control</span></button></nav>
 <div class="layout"><div class="main" id="viewForm">
 
 <section class="card">
@@ -458,7 +466,7 @@ body { min-height:100vh; }
   <div class="grid" style="margin-top:12px">
     <div><label for="res1">Results of action(s) taken</label><textarea id="res1" rows="2" data-f></textarea></div>
     <div><label for="verTime">Time verified</label><input type="time" id="verTime" data-f></div>
-    <div><label for="verBy">Verified by</label><input id="verBy" data-f></div>
+    <div><label for="verBy">Verified by</label><input id="verBy" data-f list="personnelDatalist"><datalist id="personnelDatalist"></datalist></div>
   </div>
 </section>
 
@@ -534,7 +542,31 @@ body { min-height:100vh; }
   <div id="sheetOut"></div>
 </div>
 <div class="main" id="viewSigs" hidden>
-  <section class="card">
+  <section class="card" id="persCard">
+    <h2>Personnel to monitor</h2>
+    <p class="note" style="margin:-6px 0 14px">Magdagdag, mag-edit, o mag-remove dito ng mga personnel na nagmo-monitor (<b>Inspected by</b> at <b>Checked by</b>) kahit wala pang naka-register na pirma. Awtomatikong mag-a-update ang mga dropdown sa Inspection form at naka-sync ito sa Cloud Database sa lahat ng device &mdash; hindi na kailangang baguhin sa code.</p>
+    <div class="grid" style="align-items:end">
+      <div><label for="persName">Personnel name <span class="reqs">*</span></label><input id="persName" placeholder="e.g. DELA CRUZ, JUAN" autocomplete="off"></div>
+      <div><label for="persRole">Role</label><select id="persRole"><option value="insp">Inspected by (Production Line Inspector)</option><option value="chk">Checked by (Authorized Warehouse Personnel)</option><option value="both">Both (Inspector &amp; Checker)</option></select></div>
+    </div>
+    <div class="actions noprint" style="margin-top:12px">
+      <button type="button" id="persSave">Add personnel</button>
+      <button type="button" class="ghost" id="persCancel" hidden>Cancel edit</button>
+      <button type="button" class="ghost" id="persRestore" hidden>Restore default list</button>
+    </div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0 12px">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+      <h3 style="font-size:.95rem;margin:0">Active monitoring personnel</h3>
+      <span class="note" id="persCount"></span>
+    </div>
+    <div class="grid noprint" style="margin-bottom:8px">
+      <div><label for="persSearch">Search personnel</label><input type="search" id="persSearch" placeholder="Search name..." autocomplete="off"></div>
+      <div><label for="persFilter">Filter by role</label><select id="persFilter"><option value="all">All roles</option><option value="insp">Inspected by</option><option value="chk">Checked by</option><option value="both">Both</option></select></div>
+    </div>
+    <div id="persList" class="pers-list"></div>
+    <p class="note" id="persEmpty" style="margin-top:10px"></p>
+  </section>
+  <section class="card" id="sigRegCard">
     <h2>Signature registry</h2>
     <p class="note" style="margin:-6px 0 14px">I-register dito ang pirma ng mga nagmo-monitor (<b>Inspected by</b> at <b>Checked by</b>). Kapag pinili ang pangalan nila sa Inspection form, awtomatikong lalabas o mapi-paste ang naka-register nilang pirma. Awtomatiko itong naka-sync sa Cloud Database sa lahat ng device.</p>
     <div class="grid" style="align-items:end">
@@ -639,7 +671,7 @@ body { min-height:100vh; }
       <strong style="font-size:1.05rem;color:var(--fail)">Reset Inspection Records (Admin / QA)</strong>
       <button type="button" class="ghost" id="rstCloseX" style="padding:4px 10px">&#10006;</button>
     </div>
-    <p class="note" style="margin:0 0 8px">Bago mag-reset, maaaring i-download muna ang PDF Folder ZIP backup. Hindi mabubura ang Document Control settings, revision history, registered signatures, at Admin/QA PIN.</p>
+    <p class="note" style="margin:0 0 8px">Bago mag-reset, maaaring i-download muna ang PDF Folder ZIP backup. Hindi mabubura ang Document Control settings, revision history, monitoring personnel list, registered signatures, at Admin/QA PIN.</p>
     <div>
       <label class="reset-opt"><input type="radio" name="rstScope" value="range" checked> <span id="rstRangeLbl">Reset selected date/range</span></label>
       <label class="reset-opt"><input type="radio" name="rstScope" value="all"> <span id="rstAllLbl">Reset ALL saved records (authoritative cloud reset)</span></label>
@@ -849,7 +881,7 @@ function setView(v){
   document.querySelectorAll(".views button").forEach(b=>b.classList.toggle("on",b.dataset.view===v));
   if(v==="days")renderDays();
   if(v==="doc")fillDocForm();
-  if(v==="sigs"&&typeof renderSigRegistry==="function")renderSigRegistry();
+  if(v==="sigs"){if(typeof renderPersonnelManager==="function")renderPersonnelManager();if(typeof renderSigRegistry==="function")renderSigRegistry();}
   if(v==="sheet"){if(!$("#sFrom").value&&!$("#sTo").value){$("#sFrom").value=day;$("#sTo").value=day}renderSheet()}
 }
 const prodNames=d=>(d.rows||[]).map(p=>p.item).filter(Boolean);
@@ -1338,6 +1370,7 @@ document.querySelectorAll("[data-pad]").forEach(initPad);
 document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>clearPad(b.dataset.clr));
 
 const SIGKEY="qac032_04_sig_registry";
+const PERSKEY="qac032_04_personnel_registry";
 const INSPECTORS=["SENITA, ANNABEL","VIGO, ALICA","PASCUAL, JONALYN","NALOG, HANIESA","BANTILING, JENNY ROSE","FIGUEROA, GRACE","TABIOS, MARIEL","ANAPI, MARK PAUL","CRUZ, DEANN CHRISTIAN","PARCELA, SUNDER","AURELIO, IRISH","NANQUILADA, ROSE","DELA CRUZ, ISHIKAWA YUKI","SERRANO, CLYDE AXL","STA.CRUZ, GERELLA NICA","ALVEZ, SHARMAIGNE"];
 const CHECKERS=["Leoncio Aranilla Jr.","Jaime Palad","Ervin Cloud"];
 const normSigKey=s=>String(s||"").trim().replace(/\s+/g," ").toUpperCase();
@@ -1346,6 +1379,80 @@ function loadSigRegMap(){
 }
 function storeSigRegMap(map){
   try{localStorage.setItem(SIGKEY,JSON.stringify(map));if(window.mhcIssuingSync)window.mhcIssuingSync.push();return true}catch(e){return false}
+}
+function loadPersRegMap(){
+  try{const m=JSON.parse(localStorage.getItem(PERSKEY)||"{}");return m&&typeof m==="object"&&!Array.isArray(m)?m:{}}catch(e){return{}}
+}
+function storePersRegMap(map){
+  try{localStorage.setItem(PERSKEY,JSON.stringify(map));if(window.mhcIssuingSync)window.mhcIssuingSync.push();return true}catch(e){return false}
+}
+function getDefaultPersonnelMap(){
+  const map=new Map();
+  let order=0;
+  INSPECTORS.forEach(name=>{
+    const k=normSigKey(name);
+    if(!k||map.has(k))return;
+    map.set(k,{key:k,name,role:"insp",isDefault:true,defaultOrder:order++,updatedAt:0});
+  });
+  CHECKERS.forEach(name=>{
+    const k=normSigKey(name);
+    if(!k)return;
+    if(map.has(k)){
+      map.get(k).role="both";
+    }else{
+      map.set(k,{key:k,name,role:"chk",isDefault:true,defaultOrder:order++,updatedAt:0});
+    }
+  });
+  return map;
+}
+function getActivePersonnelEntries(){
+  const defaultMap=getDefaultPersonnelMap();
+  const activeMap=new Map();
+  defaultMap.forEach((v,k)=>activeMap.set(k,Object.assign({},v)));
+  const persMap=loadPersRegMap();
+  Object.keys(persMap).forEach(k=>{
+    const entry=persMap[k];
+    if(!entry||typeof entry!=="object")return;
+    if(entry.deleted){
+      activeMap.delete(k);
+    }else if(entry.name){
+      const def=defaultMap.get(k);
+      activeMap.set(k,{
+        key:k,
+        name:String(entry.name).trim(),
+        role:entry.role==="chk"||entry.role==="both"?entry.role:"insp",
+        isDefault:!!def,
+        defaultOrder:def?def.defaultOrder:Infinity,
+        updatedAt:Number(entry.updatedAt)||0
+      });
+    }
+  });
+  getActiveSigs().forEach(s=>{
+    const k=normSigKey(s.name);
+    if(!k||activeMap.has(k))return;
+    if(persMap[k]&&persMap[k].deleted)return;
+    activeMap.set(k,{
+      key:k,
+      name:s.name,
+      role:s.role==="chk"||s.role==="both"?s.role:"insp",
+      isDefault:false,
+      defaultOrder:Infinity,
+      updatedAt:Number(s.updatedAt)||0
+    });
+  });
+  return Array.from(activeMap.values()).sort((a,b)=>{
+    if(a.defaultOrder!==b.defaultOrder)return a.defaultOrder-b.defaultOrder;
+    return a.name.localeCompare(b.name);
+  });
+}
+function getDeletedDefaultCount(){
+  const defaultMap=getDefaultPersonnelMap();
+  const persMap=loadPersRegMap();
+  let count=0;
+  defaultMap.forEach((_,k)=>{
+    if(persMap[k]&&persMap[k].deleted)count++;
+  });
+  return count;
 }
 function getActiveSigs(){
   const map=loadSigRegMap();
@@ -1376,22 +1483,14 @@ function applyRegisteredSigFor(padKey,name,showToast){
   return false;
 }
 function getPersonnelList(role){
-  const base=role==="chk"?CHECKERS:INSPECTORS;
-  const out=base.slice();
-  const seen=new Set(out.map(normSigKey));
-  getActiveSigs().forEach(s=>{
-    if(s.role==="both"||s.role===role){
-      const k=normSigKey(s.name);
-      if(!seen.has(k)){seen.add(k);out.push(s.name);}
-    }
-  });
-  return out;
+  return getActivePersonnelEntries().filter(e=>e.role==="both"||e.role===role).map(e=>e.name);
 }
 function refreshPersonnelDropdowns(){
   const build=(selId,inpId,role,otherLbl)=>{
     const sel=$(selId),inp=$(inpId);
     if(!sel||!inp)return;
     const curVal=(inp.value||"").trim();
+    const wasOther=sel.value==="__OTHER__"&&!curVal;
     const list=getPersonnelList(role);
     sel.innerHTML='<option value="">Select personnel</option>'+
       list.map(n=>{
@@ -1399,11 +1498,21 @@ function refreshPersonnelDropdowns(){
         return `<option value="${esc(n)}">${esc(n)}${has?" ✓":""}</option>`;
       }).join("")+
       `<option value="__OTHER__">${esc(otherLbl)}</option>`;
-    syncCombo(selId,inpId,list);
-    if(curVal&&!inp.value)inp.value=curVal;
+    if(wasOther){
+      sel.value="__OTHER__";
+      inp.hidden=false;
+      sel.classList.add("noprint");
+    }else{
+      syncCombo(selId,inpId,list);
+      if(curVal&&!inp.value)inp.value=curVal;
+    }
   };
   build("#inspSel","#insp","insp","Others (specify)");
   build("#chkSel","#chk","chk","Other please specify");
+  const dl=$("#personnelDatalist");
+  if(dl){
+    dl.innerHTML=getActivePersonnelEntries().map(p=>`<option value="${esc(p.name)}"></option>`).join("");
+  }
 }
 function syncCombo(selId,inpId,list){
   const sel=$(selId),inp=$(inpId);
@@ -1441,6 +1550,182 @@ function syncInspUI(){syncCombo("#inspSel","#insp",getPersonnelList("insp"));}
 function syncChkUI(){syncCombo("#chkSel","#chk",getPersonnelList("chk"));}
 bindCombo("#inspSel","#insp","insp","insp");
 bindCombo("#chkSel","#chk","chk","chk");
+
+let editingPersKey=null;
+function resetPersForm(){
+  editingPersKey=null;
+  if($("#persName"))$("#persName").value="";
+  if($("#persRole"))$("#persRole").value="insp";
+  if($("#persSave"))$("#persSave").textContent="Add personnel";
+  if($("#persCancel"))$("#persCancel").hidden=true;
+}
+function renderPersonnelManager(){
+  const listEl=$("#persList"),emptyEl=$("#persEmpty"),cntEl=$("#persCount"),restoreBtn=$("#persRestore");
+  if(!listEl)return;
+  const all=getActivePersonnelEntries();
+  const inspCnt=all.filter(p=>p.role==="insp"||p.role==="both").length;
+  const chkCnt=all.filter(p=>p.role==="chk"||p.role==="both").length;
+  if(cntEl)cntEl.textContent=`${all.length} personnel (${inspCnt} Inspector${inspCnt===1?"":"s"} · ${chkCnt} Checker${chkCnt===1?"":"s"})`;
+  if(restoreBtn)restoreBtn.hidden=getDeletedDefaultCount()===0;
+  const q=($("#persSearch")?$("#persSearch").value:"").trim().toLowerCase();
+  const rf=$("#persFilter")?$("#persFilter").value:"all";
+  const rows=all.filter(p=>{
+    const roleOk=rf==="all"||p.role===rf||(rf!=="both"&&p.role==="both");
+    const qOk=!q||p.name.toLowerCase().includes(q);
+    return roleOk&&qOk;
+  });
+  listEl.innerHTML=rows.map(p=>{
+    const hasSig=!!findRegisteredSig(p.name);
+    return `<div class="pers-item">
+      <div class="pers-item-head">
+        <span class="sig-reg-name">${esc(p.name)}</span>
+      </div>
+      <div class="pers-item-meta">
+        <span class="sig-reg-role">${esc(roleLabel(p.role))}</span>
+        <span class="pers-sig-pill ${hasSig?"ok":"none"}">${hasSig?"✓ Signed":"No signature"}</span>
+      </div>
+      <div class="pers-item-foot noprint">
+        <button type="button" class="ghost" style="padding:3px 9px;font-size:.8rem" data-pers-sign="${esc(p.key)}">${hasSig?"Edit sig":"Register sig"}</button>
+        <button type="button" class="ghost" style="padding:3px 9px;font-size:.8rem" data-pers-edit="${esc(p.key)}">Edit</button>
+        <button type="button" class="danger" style="padding:3px 9px;font-size:.8rem" data-pers-del="${esc(p.key)}">Remove</button>
+      </div>
+    </div>`;
+  }).join("");
+  if(emptyEl)emptyEl.textContent=rows.length?"":(all.length?"No personnel match your search/filter.":"Wala pang active monitoring personnel. Magdagdag sa taas.");
+}
+function savePersonnelEntry(){
+  const nameEl=$("#persName"),roleEl=$("#persRole");
+  if(!nameEl||!roleEl)return;
+  const name=(nameEl.value||"").trim().replace(/\s+/g," ");
+  const role=roleEl.value||"insp";
+  if(!name){toast("Mag-enter muna ng pangalan ng personnel",3000);nameEl.focus();return}
+  const key=normSigKey(name);
+  const active=getActivePersonnelEntries();
+  if((!editingPersKey||editingPersKey!==key)&&active.some(p=>p.key===key)){
+    toast("Personnel is already in the monitoring list",3000);
+    nameEl.focus();
+    return;
+  }
+  const now=Date.now();
+  const persMap=loadPersRegMap();
+  const sigMap=loadSigRegMap();
+  let sigChanged=false;
+  const oldEntry=editingPersKey?active.find(p=>p.key===editingPersKey):null;
+  if(editingPersKey&&editingPersKey!==key){
+    persMap[editingPersKey]={
+      name:oldEntry?oldEntry.name:(persMap[editingPersKey]&&persMap[editingPersKey].name)||editingPersKey,
+      role:oldEntry?oldEntry.role:(persMap[editingPersKey]&&persMap[editingPersKey].role)||"insp",
+      updatedAt:now,
+      deleted:true
+    };
+    const oldSig=sigMap[editingPersKey];
+    if(oldSig&&!oldSig.deleted&&oldSig.sig){
+      sigMap[key]={name,role,sig:oldSig.sig,updatedAt:now,deleted:false};
+      sigMap[editingPersKey]=Object.assign({},oldSig,{deleted:true,sig:"",updatedAt:now});
+      sigChanged=true;
+    }
+  }else if(editingPersKey&&editingPersKey===key){
+    const curSig=sigMap[key];
+    if(curSig&&!curSig.deleted&&curSig.sig){
+      sigMap[key]=Object.assign({},curSig,{name,role,updatedAt:now});
+      sigChanged=true;
+    }
+  }
+  persMap[key]={name,role,updatedAt:now,deleted:false};
+  if(!storePersRegMap(persMap)){toast("Could not save personnel in this browser",3200);return}
+  if(sigChanged)storeSigRegMap(sigMap);
+  const wasEdit=!!editingPersKey;
+  resetPersForm();
+  refreshPersonnelDropdowns();
+  renderPersonnelManager();
+  renderSigRegistry();
+  toast(wasEdit?`Updated personnel: ${name}`:`Added personnel to monitor: ${name}`);
+}
+if($("#persSave"))$("#persSave").onclick=savePersonnelEntry;
+if($("#persName"))$("#persName").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();savePersonnelEntry();}});
+if($("#persCancel"))$("#persCancel").onclick=resetPersForm;
+if($("#persSearch"))$("#persSearch").addEventListener("input",renderPersonnelManager);
+if($("#persFilter"))$("#persFilter").addEventListener("change",renderPersonnelManager);
+if($("#persRestore"))$("#persRestore").onclick=()=>{
+  const defaultMap=getDefaultPersonnelMap();
+  const persMap=loadPersRegMap();
+  let restored=0;
+  defaultMap.forEach((def,k)=>{
+    if(persMap[k]&&persMap[k].deleted)restored++;
+  });
+  if(!restored){toast("All default personnel are already active");return}
+  if(!confirm(`Restore ${restored} removed default personnel to the monitoring list?`))return;
+  const now=Date.now();
+  defaultMap.forEach((def,k)=>{
+    if(persMap[k]&&persMap[k].deleted){
+      persMap[k]={name:def.name,role:def.role,updatedAt:now,deleted:false};
+    }
+  });
+  storePersRegMap(persMap);
+  refreshPersonnelDropdowns();
+  renderPersonnelManager();
+  renderSigRegistry();
+  toast(`Restored ${restored} default personnel`);
+};
+if($("#persList"))$("#persList").addEventListener("click",e=>{
+  const btn=e.target.closest("button");if(!btn)return;
+  const signK=btn.dataset.persSign,editK=btn.dataset.persEdit,delK=btn.dataset.persDel;
+  const active=getActivePersonnelEntries();
+  if(signK){
+    const p=active.find(x=>x.key===signK);if(!p)return;
+    editingSigKey=null;
+    if($("#sigRegCancel"))$("#sigRegCancel").hidden=true;
+    $("#sigRegRole").value=p.role||"insp";
+    populateSigRegSelect(p.name);
+    if($("#sigRegSel").value!==p.name){
+      $("#sigRegSel").value="__NEW__";
+      $("#sigRegCustomWrap").hidden=false;
+      $("#sigRegCustom").value=p.name;
+    }
+    const existing=findRegisteredSig(p.name);
+    if(existing&&existing.sig){
+      editingSigKey=signK;
+      setPad("reg",existing.sig);
+      if($("#sigRegCancel"))$("#sigRegCancel").hidden=false;
+      if($("#sigRegSave"))$("#sigRegSave").textContent="Update registered signature";
+    }else{
+      clearPad("reg");
+      if($("#sigRegSave"))$("#sigRegSave").textContent="Save registered signature";
+    }
+    const card=$("#sigRegCard");
+    if(card)card.scrollIntoView({behavior:"smooth",block:"start"});
+  }else if(editK){
+    const p=active.find(x=>x.key===editK);if(!p)return;
+    editingPersKey=editK;
+    $("#persName").value=p.name;
+    $("#persRole").value=p.role||"insp";
+    $("#persCancel").hidden=false;
+    $("#persSave").textContent="Update personnel";
+    const card=$("#persCard");
+    if(card)card.scrollIntoView({behavior:"smooth",block:"start"});
+    $("#persName").focus();
+  }else if(delK){
+    const p=active.find(x=>x.key===delK);if(!p)return;
+    const sigMap=loadSigRegMap();
+    const hasSig=!!(sigMap[delK]&&!sigMap[delK].deleted&&sigMap[delK].sig);
+    const msg=hasSig?`Remove ${p.name} from monitoring personnel?\n\nTheir registered signature will also be removed.`:`Remove ${p.name} from monitoring personnel?`;
+    if(!confirm(msg))return;
+    const now=Date.now();
+    const persMap=loadPersRegMap();
+    persMap[delK]={name:p.name,role:p.role||"insp",updatedAt:now,deleted:true};
+    storePersRegMap(persMap);
+    if(hasSig){
+      sigMap[delK]=Object.assign({},sigMap[delK],{deleted:true,sig:"",updatedAt:now});
+      storeSigRegMap(sigMap);
+    }
+    if(editingPersKey===delK)resetPersForm();
+    if(editingSigKey===delK)resetSigRegForm();
+    refreshPersonnelDropdowns();
+    renderPersonnelManager();
+    renderSigRegistry();
+    toast(`Removed ${p.name} from monitoring personnel`);
+  }
+});
 
 let editingSigKey=null;
 function roleLabel(r){return r==="chk"?"Checked by":r==="both"?"Inspector & Checker":"Inspected by"}
@@ -1516,18 +1801,26 @@ if($("#sigRegFile"))$("#sigRegFile").addEventListener("change",e=>{
 if($("#sigRegSave"))$("#sigRegSave").onclick=()=>{
   const role=$("#sigRegRole").value||"insp";
   const selVal=$("#sigRegSel").value;
-  const name=(selVal==="__NEW__"?$("#sigRegCustom").value:selVal).trim();
+  const name=(selVal==="__NEW__"?$("#sigRegCustom").value:selVal).trim().replace(/\s+/g," ");
   if(!name){toast("Pumili o mag-enter muna ng pangalan ng personnel",3000);return}
   if(!SG.reg||!SG.reg.dirty){toast("Pumirma muna sa signature box bago i-save",3000);return}
+  const now=Date.now();
   const key=normSigKey(name);
   const map=loadSigRegMap();
   if(editingSigKey&&editingSigKey!==key&&map[editingSigKey]){
-    map[editingSigKey]=Object.assign({},map[editingSigKey],{deleted:true,sig:"",updatedAt:Date.now()});
+    map[editingSigKey]=Object.assign({},map[editingSigKey],{deleted:true,sig:"",updatedAt:now});
   }
-  map[key]={name,role,sig:SG.reg.cv.toDataURL("image/png"),updatedAt:Date.now(),deleted:false};
+  map[key]={name,role,sig:SG.reg.cv.toDataURL("image/png"),updatedAt:now,deleted:false};
   if(!storeSigRegMap(map)){toast("Could not save signature in this browser",3200);return}
+  const persMap=loadPersRegMap();
+  const activePers=getActivePersonnelEntries().find(p=>p.key===key);
+  if(!activePers||activePers.role!==role||(persMap[key]&&persMap[key].deleted)){
+    persMap[key]={name,role,updatedAt:now,deleted:false};
+    storePersRegMap(persMap);
+  }
   refreshPersonnelDropdowns();
   resetSigRegForm();
+  renderPersonnelManager();
   renderSigRegistry();
   toast(`Signature registered for ${name}`);
 };
@@ -1551,7 +1844,8 @@ if($("#sigRegList"))$("#sigRegList").addEventListener("click",e=>{
     setPad("reg",rec.sig);
     $("#sigRegCancel").hidden=false;
     $("#sigRegSave").textContent="Update registered signature";
-    scrollTo({top:0,behavior:"smooth"});
+    const card=$("#sigRegCard");
+    if(card)card.scrollIntoView({behavior:"smooth",block:"start"});
   }else if(delK&&map[delK]){
     const nm=map[delK].name||"this personnel";
     if(!confirm(`Remove registered signature for ${nm}?`))return;
@@ -1559,6 +1853,7 @@ if($("#sigRegList"))$("#sigRegList").addEventListener("click",e=>{
     storeSigRegMap(map);
     if(editingSigKey===delK)resetSigRegForm();
     refreshPersonnelDropdowns();
+    renderPersonnelManager();
     renderSigRegistry();
     toast(`Removed registered signature for ${nm}`);
   }
@@ -1571,7 +1866,7 @@ window.mhcIssuingApplyCloud=()=>{
   refreshPersonnelDropdowns();
   if(view==="days")renderDays();
   if(view==="sheet")renderSheet();
-  if(view==="sigs")renderSigRegistry();
+  if(view==="sigs"){renderPersonnelManager();renderSigRegistry();}
 };
 function renderAckPhoto(){
   const box=$("#ackPhotoBox"),img=$("#ackPhotoImg"),meta=$("#ackPhotoMeta"),clr=$("#btnAckClear");

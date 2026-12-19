@@ -13,6 +13,7 @@
   const RESET_KEY = 'qac032_04_reset_at';
   const PIN_KEY = 'qac032_04_qa_pin';
   const SIG_KEY = 'qac032_04_sig_registry';
+  const PERS_KEY = 'qac032_04_personnel_registry';
   const META_KEY = 'qac032_04_sync_meta';
 
   const SUPABASE_URL = 'https://zzwouavtmikgcjbgxuxm.supabase.co';
@@ -225,6 +226,20 @@
       }
     }
 
+    const locPers = local.personnelRegistry && typeof local.personnelRegistry === 'object' && !Array.isArray(local.personnelRegistry) ? local.personnelRegistry : {};
+    const incPers = incoming.personnelRegistry && typeof incoming.personnelRegistry === 'object' && !Array.isArray(incoming.personnelRegistry) ? incoming.personnelRegistry : {};
+    const personnelRegistry = {};
+    const allPersKeys = Array.from(new Set([...Object.keys(locPers), ...Object.keys(incPers)])).sort();
+    for (const k of allPersKeys) {
+      const a = locPers[k] && typeof locPers[k] === 'object' ? locPers[k] : null;
+      const b = incPers[k] && typeof incPers[k] === 'object' ? incPers[k] : null;
+      if (a && b) {
+        personnelRegistry[k] = Number(b.updatedAt || 0) > Number(a.updatedAt || 0) ? b : a;
+      } else if (a || b) {
+        personnelRegistry[k] = a || b;
+      }
+    }
+
     const normSigs = (obj) => {
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
       const out = {};
@@ -242,6 +257,22 @@
       return out;
     };
 
+    const normPers = (obj) => {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+      const out = {};
+      Object.keys(obj).sort().forEach((k) => {
+        const v = obj[k];
+        if (!v || typeof v !== 'object') return;
+        out[k] = {
+          name: String(v.name || ''),
+          role: String(v.role || 'insp'),
+          updatedAt: Number(v.updatedAt) || 0,
+          deleted: Boolean(v.deleted)
+        };
+      });
+      return out;
+    };
+
     const norm = (p) => JSON.stringify({
       records: Array.isArray(p.records) ? p.records : [],
       doc: p.doc && typeof p.doc === 'object' ? p.doc : null,
@@ -249,15 +280,16 @@
       deletedIds: Array.isArray(p.deletedIds) ? p.deletedIds : [],
       resetAt: Number(p.resetAt) || 0,
       qaPin: p.qaPin && typeof p.qaPin === 'object' && p.qaPin.hash ? { hash: p.qaPin.hash, updatedAt: Number(p.qaPin.updatedAt) || 0 } : null,
-      sigRegistry: normSigs(p.sigRegistry)
+      sigRegistry: normSigs(p.sigRegistry),
+      personnelRegistry: normPers(p.personnelRegistry)
     });
 
-    const merged = { records, doc, docHist, deletedIds, resetAt, qaPin, sigRegistry };
+    const merged = { records, doc, docHist, deletedIds, resetAt, qaPin, sigRegistry, personnelRegistry };
     const mergedJson = norm(merged);
     const changedLocal = mergedJson !== norm(local);
     const needsPush = mergedJson !== norm(incoming);
 
-    return { records, doc, docHist, deletedIds, resetAt, qaPin, sigRegistry, changedLocal, needsPush };
+    return { records, doc, docHist, deletedIds, resetAt, qaPin, sigRegistry, personnelRegistry, changedLocal, needsPush };
   }
 
   function readLocalPayload() {
@@ -273,6 +305,7 @@
       resetAt,
       qaPin: readJson(PIN_KEY, null),
       sigRegistry: readJson(SIG_KEY, {}),
+      personnelRegistry: readJson(PERS_KEY, {}),
       lastUpdated: getLocalTimestamp()
     };
   }
@@ -287,6 +320,7 @@
       resetAt: Number(loc.resetAt) || 0,
       qaPin: loc.qaPin && typeof loc.qaPin === 'object' && loc.qaPin.hash ? loc.qaPin : null,
       sigRegistry: loc.sigRegistry && typeof loc.sigRegistry === 'object' && !Array.isArray(loc.sigRegistry) ? loc.sigRegistry : {},
+      personnelRegistry: loc.personnelRegistry && typeof loc.personnelRegistry === 'object' && !Array.isArray(loc.personnelRegistry) ? loc.personnelRegistry : {},
       lastUpdated: nowIso || new Date().toISOString()
     };
   }
@@ -393,6 +427,7 @@
         }
         if (merged.qaPin) writeJson(PIN_KEY, merged.qaPin);
         writeJson(SIG_KEY, merged.sigRegistry || {});
+        writeJson(PERS_KEY, merged.personnelRegistry || {});
         if (incoming.lastUpdated) setLocalTimestamp(incoming.lastUpdated);
         if (hasWindow() && typeof window.mhcIssuingApplyCloud === 'function') {
           window.mhcIssuingApplyCloud();
@@ -401,7 +436,7 @@
       if (merged.needsPush) {
         shouldPushAfter = true;
       }
-    } else if (connected && (local.records.length || local.doc || local.docHist.length || local.resetAt > 0 || local.qaPin || Object.keys(local.sigRegistry || {}).length)) {
+    } else if (connected && (local.records.length || local.doc || local.docHist.length || local.resetAt > 0 || local.qaPin || Object.keys(local.sigRegistry || {}).length || Object.keys(local.personnelRegistry || {}).length)) {
       shouldPushAfter = true;
     }
 
