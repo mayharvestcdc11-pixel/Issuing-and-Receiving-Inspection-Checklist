@@ -276,6 +276,12 @@ body { min-height:100vh; }
 .doc-attach-line{flex:1;min-width:170px;width:auto;background:transparent;border:0;border-bottom:1.5px solid var(--line);border-radius:0;padding:6px 4px;color:var(--ink)}
 .doc-attach-line:focus{background:#f0f5f1;border-bottom-color:var(--accent);border-radius:4px 4px 0 0;outline:none}
 @media print{.doc-attach-line{border-bottom:1px solid #000!important;background:none!important}}
+.tag.lk{background:#e2e8f0;color:#334155}
+.lock-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:#fff7ed;border:1.5px solid #f59e0b;border-radius:8px;padding:12px 16px;margin-bottom:16px;color:#9a3412}
+.lock-banner[hidden]{display:none!important}
+#viewForm.is-locked input:disabled,#viewForm.is-locked select:disabled,#viewForm.is-locked textarea:disabled{opacity:1;color:var(--ink);cursor:not-allowed}
+#viewForm.is-locked .sigpad .box,#viewForm.is-locked .yn label,#viewForm.is-locked .seg button{pointer-events:none;cursor:not-allowed}
+#viewForm.is-locked [data-del],#viewForm.is-locked #addRow,#viewForm.is-locked [data-clr],#viewForm.is-locked #btnAckCam,#viewForm.is-locked #btnAckUpload,#viewForm.is-locked #btnAckClear,#viewForm.is-locked .submitbar{display:none!important}
 
 .sync-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:.8rem;font-weight:700;background:var(--surface);color:var(--ink);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
 .sync-pill[data-state="online"]{border-color:var(--pass);color:var(--pass);background:var(--passbg)}
@@ -389,6 +395,16 @@ body { min-height:100vh; }
 </header>
 <nav class="views noprint" aria-label="Views"><button type="button" class="on" data-view="form"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span>Inspection form</span></button><button type="button" data-view="days"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Daily records</span></button><button type="button" data-view="sheet"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Acknowledgement receipt</span></button><button type="button" data-view="sigs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Personnel &amp; Signatures</span></button><button type="button" data-view="doc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Document control</span></button></nav>
 <div class="layout"><div class="main" id="viewForm">
+<div id="lockBanner" class="lock-banner noprint" hidden>
+  <div>
+    <strong>🔒 Report Locked (Read-Only)</strong>
+    <div class="note" id="lockBannerMeta" style="color:#9a3412">Kumpleto na ang lahat ng details ng report na ito kaya hindi na ito maaaring i-edit.</div>
+  </div>
+  <div class="actions">
+    <button type="button" class="ghost" id="lockPdfBtn">Download PDF</button>
+    <button type="button" id="lockNewBtn">New form</button>
+  </div>
+</div>
 
 <section class="card">
   <div class="grid">
@@ -777,7 +793,7 @@ function buildRow(i){
   return `<tr data-i="${i}">${PF.map(f=>`<td><input data-p="${f}" value="${esc(r[f])}" autocomplete="off"></td>`).join("")}<td><button class="danger noprint" type="button" data-del="${i}" aria-label="Remove row">×</button></td></tr>`;
 }
 function esc(v){return String(v==null?"":v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-function renderRows(){$("#tP tbody").innerHTML=state.rows.map((_,i)=>buildRow(i)).join("");syncYN()}
+function renderRows(){$("#tP tbody").innerHTML=state.rows.map((_,i)=>buildRow(i)).join("");if(typeof formLocked!=="undefined"&&formLocked){$("#tP tbody").querySelectorAll("input,button").forEach(el=>el.disabled=true);}syncYN()}
 function syncYN(){
   document.querySelectorAll("[data-yn]").forEach(box=>{
     const v=checked(box.dataset.yn);
@@ -866,17 +882,62 @@ function store(list){try{localStorage.setItem(KEY,JSON.stringify(list));if(windo
 let toastT;function toast(m,ms){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),ms||2200)}
 const ymd=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const isDone=d=>!!(d.t&&(d.t.time2||d.t.time3||d.t.read2||d.t.read3));
+let formLocked=false;
+const isLocked=d=>Boolean(d&&(d.locked===true||isDone(d)));
+function missingFinalFields(d){
+  const f=(d&&d.f)||{},t=(d&&d.t)||{},g=(d&&d.sg)||{},m=[];
+  if(!String(t.time3||"").trim())m.push("Departure time");
+  if(!String(f.insp||"").trim())m.push("Inspected by");
+  if(!String(f.chk||"").trim())m.push("Checked by");
+  if(!String(f.ack||f.agree||"").trim())m.push("Acknowledged by / Agreement name");
+  if(!g.ack)m.push("Trucker signature");
+  return m;
+}
+function setFormLocked(locked,rec=null){
+  formLocked=!!locked;
+  const vf=$("#viewForm");
+  if(vf)vf.classList.toggle("is-locked",formLocked);
+  const bn=$("#lockBanner");
+  if(bn)bn.hidden=!formLocked;
+  if(vf){
+    vf.querySelectorAll("input,select,textarea,#type button,#addRow,[data-del],[data-clr],#btnAckCam,#btnAckUpload,#btnAckClear,#saveBtn").forEach(el=>{
+      el.disabled=formLocked;
+    });
+  }
+  const meta=$("#lockBannerMeta");
+  if(meta){
+    if(formLocked&&rec&&rec.data){
+      const f=rec.data.f||{};
+      const when=rec.data.lockedAt?` · Locked ${new Date(rec.data.lockedAt).toLocaleString()}`:"";
+      meta.textContent=`${f.plate||"Report"} (${dkey(rec)})${when} — Kumpleto na ang lahat ng details kaya read-only na ito at hindi na maaaring i-edit.`;
+    }else{
+      meta.textContent="Kumpleto na ang lahat ng details ng report na ito kaya hindi na ito maaaring i-edit.";
+    }
+  }
+  const pdfBtn=$("#lockPdfBtn");
+  if(pdfBtn){
+    pdfBtn.disabled=false;
+    pdfBtn.hidden=!(formLocked&&rec);
+    pdfBtn.onclick=()=>rec&&downloadSinglePdf(rec);
+  }
+  const newBtn=$("#lockNewBtn");
+  if(newBtn){
+    newBtn.disabled=false;
+    newBtn.onclick=()=>{fresh();setView("form");renderRecs()};
+  }
+  if(typeof renderAckPhoto==="function")renderAckPhoto();
+}
 const tsOf=r=>r.ts||+String(r.id).slice(1)||0;
 const dkey=r=>r.data.f.date||ymd(new Date(tsOf(r)));
 const hhmm=r=>new Date(tsOf(r)).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true});
 function fmt12(v){const m=/^(\d{1,2}):(\d{2})/.exec(v||"");if(!m)return v||"";let h=+m[1];const ap=h>=12?"PM":"AM";h=h%12||12;return h+":"+m[2]+" "+ap}
 function syncT12(){document.querySelectorAll('input[type="time"]').forEach(i=>{let sp=i.nextElementSibling;if(!sp||!sp.classList.contains("t12")){sp=document.createElement("small");sp.className="t12";i.after(sp)}sp.textContent=fmt12(i.value)})}
 let view="form",day=ymd(new Date());
-function tags(r){const done=isDone(r.data);return `<span class="tag ${done?"d":"p"}">${done?"Dispatched":"Pending"}</span>${r.dev?'<span class="tag x">Deviation</span>':""}`}
+function tags(r){const done=isDone(r.data),lk=isLocked(r.data);return `<span class="tag ${done?"d":"p"}">${done?"Dispatched":"Pending"}</span>${lk?'<span class="tag lk">🔒 Locked</span>':""}${r.dev?'<span class="tag x">Deviation</span>':""}`}
 function prodList(d,sep){return (d.rows||[]).filter(p=>p.item||p.pdate).map(p=>esc(p.item||"?")+(p.pdate?" ("+esc(p.pdate)+")":"")).join(sep)}
 function li(r){
-  const d=r.data;
-  return `<li class="${r.id===editingId?"cur":""}"><div><strong>${esc(d.f.plate||"No plate")}</strong>${r.dev?'<span class="tag x">Deviation</span>':""}<div class="note">${esc(d.type)} · ${esc(d.f.date||"")} ${hhmm(r)}${d.f.trucker?" · "+esc(d.f.trucker):""}</div>${prodList(d,", ")?`<div class="note">Products: ${prodList(d,", ")}</div>`:""}</div><span class="actions"><button class="ghost" data-open="${r.id}">Open</button><button class="danger" data-rm="${r.id}" aria-label="Delete">×</button></span></li>`;
+  const d=r.data,lk=isLocked(r.data);
+  return `<li class="${r.id===editingId?"cur":""}"><div><strong>${esc(d.f.plate||"No plate")}</strong>${lk?'<span class="tag lk">🔒 Locked</span>':""}${r.dev?'<span class="tag x">Deviation</span>':""}<div class="note">${esc(d.type)} · ${esc(d.f.date||"")} ${hhmm(r)}${d.f.trucker?" · "+esc(d.f.trucker):""}</div>${prodList(d,", ")?`<div class="note">Products: ${prodList(d,", ")}</div>`:""}</div><span class="actions"><button class="ghost" data-open="${r.id}">${lk?"View":"Open"}</button>${lk?"":`<button class="danger" data-rm="${r.id}" aria-label="Delete">×</button>`}</span></li>`;
 }
 function renderRecs(){
   setTimeout(()=>{try{updCount()}catch(_){}},0);
@@ -899,7 +960,7 @@ function renderDays(){
   const rows=dayRecs(),done=rows.filter(r=>isDone(r.data)).length;
   $("#dayTitle").textContent=`Records for ${day} — ${rows.length} truck${rows.length===1?"":"s"}, ${done} dispatched, ${rows.length-done} pending`;
   $("#dayEmpty").textContent=rows.length?"":"No trucks were logged on this date.";
-  $("#tDay tbody").innerHTML=rows.map(r=>{const f=r.data.f;return `<tr><td>${hhmm(r)}</td><td>${esc(r.data.type)}</td><td><strong>${esc(f.plate)}</strong></td><td>${esc(f.trucker)}</td><td>${prodList(r.data,"<br>")||"&ndash;"}</td><td>${esc(f.dr)}</td><td>${esc(f.dest)}</td><td>${esc(f.totQty)}</td><td>${tags(r)}</td><td class="noprint"><span class="actions"><button class="ghost" data-open="${r.id}">Open</button><button class="ghost" type="button" data-pdf="${r.id}">PDF</button><button class="danger" data-rm="${r.id}" aria-label="Delete">×</button></span></td></tr>`}).join("");
+  $("#tDay tbody").innerHTML=rows.map(r=>{const f=r.data.f,lk=isLocked(r.data);return `<tr><td>${hhmm(r)}</td><td>${esc(r.data.type)}</td><td><strong>${esc(f.plate)}</strong></td><td>${esc(f.trucker)}</td><td>${prodList(r.data,"<br>")||"&ndash;"}</td><td>${esc(f.dr)}</td><td>${esc(f.dest)}</td><td>${esc(f.totQty)}</td><td>${tags(r)}</td><td class="noprint"><span class="actions"><button class="ghost" data-open="${r.id}">${lk?"View":"Open"}</button><button class="ghost" type="button" data-pdf="${r.id}">PDF</button>${lk?"":`<button class="danger" data-rm="${r.id}" aria-label="Delete">×</button>`}</span></td></tr>`}).join("");
 }
 function setView(v){
   view=v;$("#viewForm").hidden=v!=="form";$("#viewDays").hidden=v!=="days";$("#viewDoc").hidden=v!=="doc";$("#viewSheet").hidden=v!=="sheet";if($("#viewSigs"))$("#viewSigs").hidden=v!=="sigs";$(".log").hidden=v!=="days";$(".layout").classList.toggle("solo",v!=="days");
@@ -1151,20 +1212,31 @@ mark{background:#fff3a3;color:inherit;-webkit-print-color-adjust:exact;print-col
   saveFile(`audit-report${fileTag(sq)}-${a}${a===b?"":"_to_"+b}.html`,html,"text/html");
 }
 function save(){
+  const prev=editingId&&load().find(r=>r.id===editingId);
+  if(formLocked||(prev&&isLocked(prev.data))){toast("🔒 Locked: Hindi na maaaring i-edit ang nakumpletong report.",3500);return}
   if(needType(true))return;
   const data=collect();
-  const prev=editingId&&load().find(r=>r.id===editingId);
   data.doc=(prev&&prev.data&&prev.data.doc)||loadDoc();
   if(!String(data.f.plate||"").trim()){toast("Enter the truck plate number first");$("#plate").focus();return}
+  const willLock=isDone(data);
+  if(willLock){
+    const miss=missingFinalFields(data);
+    const msg=miss.length
+      ? "Paalala — bakante pa ang mga sumusunod:\n• "+miss.join("\n• ")+"\n\nKapag na-submit ito bilang Dispatched, MA-LO-LOCK na ang report at hindi na maaaring i-edit.\n\nItuloy ang pag-submit at pag-lock?"
+      : "Kumpleto na ba ang lahat ng details?\n\nKapag na-submit ito bilang Dispatched, MA-LO-LOCK na ang report at hindi na maaaring i-edit.";
+    if(!confirm(msg))return;
+    data.locked=true;
+    data.lockedAt=Date.now();
+  }
   const dev=$("#badge").classList.contains("ng");let list=load();
   if(editingId&&list.some(r=>r.id===editingId)){list=list.map(r=>r.id===editingId?{id:r.id,ts:r.ts,updatedAt:Date.now(),dev,data}:r)}
   else{list.unshift({id:"r"+Date.now(),ts:Date.now(),updatedAt:Date.now(),dev,data})}
   const ok=store(list);
-  toast(ok?`${data.f.plate} logged as ${isDone(data)?"done":"pending loading"}`:"Could not save in this browser");
+  toast(ok?(willLock?`${data.f.plate} finalized & locked (cannot be edited)`:`${data.f.plate} logged as pending loading`):"Could not save in this browser");
   if(ok)fresh();
   renderRecs();
 }
-function fresh(){editingId=null;typeWarned=false;apply({type:"",rows:Array.from({length:5},()=>({})),f:{date:ymd(new Date())}})}
+function fresh(){editingId=null;typeWarned=false;apply({type:"",rows:Array.from({length:5},()=>({})),f:{date:ymd(new Date())}});setFormLocked(false)}
 
 buildChecklist("#tA",A,"a");buildChecklist("#tB",B,"b");
 document.querySelectorAll('[data-yn="coa"]').forEach(b=>b.innerHTML=ynHTML("coa"));
@@ -1178,17 +1250,18 @@ document.addEventListener("input",e=>{if(e.target.id==="q")return renderRecs();i
 document.addEventListener("change",update);
 document.addEventListener("click",e=>{
   const t=e.target;
-  if(t.closest("#type button"))setType(t.dataset.v);
+  if(t.closest("#type button")){if(formLocked)return;setType(t.dataset.v)}
   const nv=t.closest("[data-view]");if(nv)setView(nv.dataset.view);
   if(t.dataset.day){day=t.dataset.day;renderDays()}
-  if(t.dataset.del!==undefined){readRows();state.rows.splice(+t.dataset.del,1);renderRows();update()}
-  if(t.dataset.open){const r=load().find(x=>x.id===t.dataset.open);if(r){editingId=r.id;apply(r.data);setView("form");renderRecs();scrollTo({top:0,behavior:"smooth"})}}
+  if(t.dataset.del!==undefined){if(formLocked)return;readRows();state.rows.splice(+t.dataset.del,1);renderRows();update()}
+  if(t.dataset.open){const r=load().find(x=>x.id===t.dataset.open);if(r){editingId=r.id;apply(r.data);const lk=isLocked(r.data);setFormLocked(lk,r);setView("form");renderRecs();scrollTo({top:0,behavior:"smooth"});if(lk)toast("🔒 Read-only mode: Hindi na maaaring i-edit ang report na ito.",3500)}}
   if(t.dataset.pdf){const r=load().find(x=>x.id===t.dataset.pdf);if(r)downloadSinglePdf(r)}
-  if(t.dataset.rm){if(confirm("Delete this record?")){markDeleted(t.dataset.rm);store(load().filter(x=>x.id!==t.dataset.rm));if(editingId===t.dataset.rm)editingId=null;renderRecs()}}
+  if(t.dataset.rm){const target=load().find(x=>x.id===t.dataset.rm);if(target&&isLocked(target.data)){toast("🔒 Locked: Gamitin ang Admin/QA Reset Records kung kailangan.",3500);return}if(confirm("Delete this record?")){markDeleted(t.dataset.rm);store(load().filter(x=>x.id!==t.dataset.rm));if(editingId===t.dataset.rm){editingId=null;setFormLocked(false)}renderRecs()}}
 });
-function addRows(n){readRows();for(let k=0;k<n;k++)state.rows.push({});renderRows();update()}
-$("#addRow").onclick=()=>{addRows(1);const r=document.querySelectorAll("#tP tbody tr");r[r.length-1].querySelector("input").focus()};
+function addRows(n){if(formLocked)return;readRows();for(let k=0;k<n;k++)state.rows.push({});renderRows();update()}
+$("#addRow").onclick=()=>{if(formLocked)return;addRows(1);const r=document.querySelectorAll("#tP tbody tr");r[r.length-1].querySelector("input").focus()};
 $("#tP").addEventListener("keydown",e=>{
+  if(formLocked)return;
   if(e.key!=="Enter"||e.target.tagName!=="INPUT")return;
   e.preventDefault();
   const td=e.target.closest("td"),col=[...td.parentNode.children].indexOf(td);
@@ -1312,7 +1385,7 @@ if($("#rstExec"))$("#rstExec").onclick=async()=>{
 $("#rRes").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.rv||b.dataset.rd||b.dataset.pdf;const rec=load().find(r=>r.id===id);if(!rec)return;if(b.dataset.pdf){downloadSinglePdf(rec);return}auditReport(rec,b.dataset.rv?"view":"download")});
 ["rQ","rFrom","rTo","dayPick"].forEach(id=>$("#"+id).addEventListener("input",updCount));
 updCount();
-$("#newBtn").onclick=()=>{if(confirm("Clear the form and start a new one?")){fresh();setView("form");renderRecs()}};
+$("#newBtn").onclick=()=>{if(formLocked||confirm("Clear the form and start a new one?")){fresh();setView("form");renderRecs()}};
 $("#printBtn").onclick=()=>{if(needType(true))return;print()};
 /* warn once if they start filling the form without choosing an inspection type */
 document.addEventListener("focusin",e=>{const t=e.target;if(typeWarned||state.type||!$("#viewForm")||$("#viewForm").hidden)return;if(!t.closest("#viewForm")||t.closest("#type")||t.closest(".sigpad"))return;if(!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;typeWarned=true;needType(false)});
@@ -1383,7 +1456,7 @@ function initPad(box){
   const o={cv,c,dirty:false};SG[k]=o;
   let drawing=false,last=null;
   const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
-  cv.addEventListener("pointerdown",e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pos(e);c.beginPath();c.arc(last.x,last.y,1.5,0,7);c.fill();o.dirty=true;box.classList.add("has");if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"")});
+  cv.addEventListener("pointerdown",e=>{if(formLocked&&box.closest("#viewForm"))return;e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pos(e);c.beginPath();c.arc(last.x,last.y,1.5,0,7);c.fill();o.dirty=true;box.classList.add("has");if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"")});
   cv.addEventListener("pointermove",e=>{if(!drawing)return;e.preventDefault();const p=pos(e);c.beginPath();c.moveTo(last.x,last.y);c.lineTo(p.x,p.y);c.stroke();last=p});
   const end=()=>{drawing=false};
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
@@ -1396,7 +1469,7 @@ function setPad(k,url){
   img.src=url;
 }
 document.querySelectorAll("[data-pad]").forEach(initPad);
-document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>clearPad(b.dataset.clr));
+document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>{if(formLocked&&b.closest("#viewForm"))return;clearPad(b.dataset.clr)});
 
 const SIGKEY="qac032_04_sig_registry";
 const PERSKEY="qac032_04_personnel_registry";
@@ -1903,7 +1976,7 @@ function renderAckPhoto(){
   if(state.ackPhoto){
     img.src=state.ackPhoto;
     box.hidden=false;
-    if(clr)clr.hidden=false;
+    if(clr)clr.hidden=!!formLocked;
     if(meta)meta.textContent="Captured: "+(state.ackPhotoAt?new Date(state.ackPhotoAt).toLocaleString():"Just now");
   }else{
     img.removeAttribute("src");
