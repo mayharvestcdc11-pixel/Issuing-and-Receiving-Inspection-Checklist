@@ -435,7 +435,7 @@ body { min-height:100vh; }
   <div class="grid" style="margin-bottom:12px">
     <div><label for="totQty">Total QTY (all products loaded)</label><input id="totQty" data-f></div>
     <div><label for="sampSize">Sampling size</label><input id="sampSize" data-f></div>
-    <div><label for="prodTemp">Product temp (°C), random samples</label><input id="prodTemp" data-f placeholder="e.g. -18.0, -17.5, -18.2"></div>
+    <div><label for="prodTemp">Product temp (°C), random samples</label><input id="prodTemp" data-f placeholder="e.g. -18.0, -17.5, -18.2 (auto-negative)"></div>
   </div>
   <div class="grid" style="margin-bottom:4px">
     <div><label>No off-odor</label><div class="yn sym" data-yn="odor"></div></div>
@@ -799,11 +799,23 @@ function update(){
   $("#sumTxt").textContent=parts.join(" · ")+(total?" — record corrective actions above.":"");
 }
 
+function normalizeNegTemps(raw){
+  const str=String(raw==null?"":raw);
+  if(!str)return "";
+  return str
+    .replace(/-{2,}(\d)/g,"-$1")
+    .replace(/(^|[\s,;/()\[\]:])(\+?)(\d+(?:\.\d*)?)/g,(m,sep,plus,num)=>{
+      const v=parseFloat(num);
+      if(!v&&v===0)return sep+num;
+      return sep+"-"+num;
+    });
+}
 const FORM_SIG_KEYS=["insp","chk","ack"];
 function collect(){
   const d={type:state.type,f:{},yn:{},rm:{},ac:{},rows:[],t:{},sg:{},ackPhoto:state.ackPhoto||"",ackPhotoAt:state.ackPhotoAt||""};
   FORM_SIG_KEYS.forEach(k=>{if(SG[k]&&SG[k].dirty)d.sg[k]=SG[k].cv.toDataURL("image/png")});
   document.querySelectorAll("[data-f]").forEach(e=>d.f[e.id]=e.value);
+  if(d.f.prodTemp)d.f.prodTemp=normalizeNegTemps(d.f.prodTemp);
   document.querySelectorAll("[data-yn]").forEach(b=>d.yn[b.dataset.yn]=checked(b.dataset.yn));
   document.querySelectorAll("[data-r]").forEach(e=>d.rm[e.dataset.r]=e.value);
   document.querySelectorAll("[data-a]").forEach(e=>d.ac[e.dataset.a]=e.value);
@@ -1150,6 +1162,7 @@ function fresh(){editingId=null;typeWarned=false;apply({type:"",rows:Array.from(
 buildChecklist("#tA",A,"a");buildChecklist("#tB",B,"b");
 document.querySelectorAll('[data-yn="coa"]').forEach(b=>b.innerHTML=ynHTML("coa"));
 document.querySelectorAll('[data-yn="coa"] input[value="Yes"]').forEach(inp=>inp.addEventListener("change",()=>{const da=$("#docAttach");if(inp.checked&&da&&!da.value.trim())da.focus()}));
+{const pt=$("#prodTemp");if(pt){pt.addEventListener("input",()=>{const before=pt.value,pos=pt.selectionStart,after=normalizeNegTemps(before);if(after!==before){pt.value=after;if(pos!=null){const np=normalizeNegTemps(before.slice(0,pos)).length;try{pt.setSelectionRange(np,np)}catch(_){}}}});pt.addEventListener("blur",()=>{const after=normalizeNegTemps(pt.value);if(after!==pt.value)pt.value=after;});}}
 document.querySelectorAll('[data-yn="calOk"]').forEach(b=>b.innerHTML=ynHTML("calOk"));
 ["odor","pack","label"].forEach(n=>document.querySelectorAll(`[data-yn="${n}"]`).forEach(b=>b.innerHTML=ynHTML(n,true)));
 document.querySelectorAll('[data-yn="sanOk"]').forEach(b=>b.innerHTML=ynHTML("sanOk"));
