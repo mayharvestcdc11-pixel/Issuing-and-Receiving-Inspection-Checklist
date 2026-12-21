@@ -89,6 +89,7 @@ td.n{width:34px;color:var(--muted)}
 .yn.sym label:focus-within{outline:2px solid var(--accent)}
 .yn label.y.on{background:var(--passbg);border-color:var(--pass);color:var(--pass)}
 .yn label.no.on{background:var(--failbg);border-color:var(--fail);color:var(--fail)}
+#tA tr[data-k="a11"] .yn label.no.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
 tr.bad td{background:var(--failbg)}
 .rm,.ac{min-width:130px}
 #tP{min-width:680px}#tP th,#tP td{border:1px solid var(--line)}#tP td{padding:0}
@@ -702,6 +703,7 @@ body { min-height:100vh; }
 <script>
 const A=["Only safety devices or stickers are present.","Inside wall, flooring, and ceiling are clean without strong unpleasant and discernible off-odor, without any signs of mold growth.","Inside walls and ceilings are completely sealed, no rust or holes.","No sign of rodent or insect infestation or harborage.","Installed clean, complete and stain-free plastic curtains.","No personal or transport-related materials inside the truck (tires, shoes, chemicals, rugs, etc.).","Refrigeration equipment is clean and well maintained.","General appearance in presentable condition and no rust.","With clean and sanitized pallet.","Light bulb with cover.","Door is properly locked and sealed.","Incoming crates are not too soiled."];
 const B=["Issued valid health certificate.","Driver / crew without wounds, cuts, sores and/or illness (otherwise, not allowed to work in activities that require contact with products).","Wears prescribed clean uniform (driver / helper).","Trucker with available hand sanitizer/alcohol and clean rubberized boots, masks, and hair cap for use.","Male crews sport clean, neatly trimmed hair.","No form of jewelry worn.","Crews with long unshaved beard and mustache are fully covered.","Nails are clean, properly trimmed, and non-polished.","No evidence of eating, gum chewing, or smoking in the van."];
+const NON_DEV_ITEMS=new Set(["a11"]);
 const KEY="qac032_04_records";
 const DELKEY="qac032_04_deleted";
 const RESETKEY="qac032_04_reset_at";
@@ -767,7 +769,7 @@ let editingId=null;
 
 function ynHTML(name,sym){return `<label class="y"${sym?' title="Conforms"':""}><input type="radio" name="${name}" value="Yes">${sym?"✓":"Yes"}</label><label class="no"${sym?' title="Does not conform"':""}><input type="radio" name="${name}" value="No">${sym?"✗":"No"}</label>`}
 function buildChecklist(id,items,pre){
-  $(id+" tbody").innerHTML=items.map((t,i)=>{const k=pre+i;return `<tr data-k="${k}"><td class="n">${i+1}.</td><td>${t}</td><td><div class="yn" data-yn="${k}">${ynHTML(k)}</div></td><td><input class="rm" data-r="${k}" aria-label="Remarks"></td><td><input class="ac" data-a="${k}" aria-label="Action taken"></td></tr>`}).join("");
+  $(id+" tbody").innerHTML=items.map((t,i)=>{const k=pre+i;return `<tr data-k="${k}"><td class="n">${i+1}.</td><td>${t}${NON_DEV_ITEMS.has(k)?' <span class="note noprint">(Not a deviation)</span>':""}</td><td><div class="yn" data-yn="${k}">${ynHTML(k)}</div></td><td><input class="rm" data-r="${k}" aria-label="Remarks"></td><td><input class="ac" data-a="${k}" aria-label="Action taken"></td></tr>`}).join("");
 }
 const PF=["item","pdate","until"];
 function buildRow(i){
@@ -789,7 +791,7 @@ function update(){
   try{syncT12()}catch(_){}
   syncYN();
   let bad=0;
-  document.querySelectorAll("#tA tbody tr,#tB tbody tr").forEach(tr=>{const no=checked(tr.dataset.k)==="No";tr.classList.toggle("bad",no);if(no)bad++});
+  document.querySelectorAll("#tA tbody tr,#tB tbody tr").forEach(tr=>{const k=tr.dataset.k,no=checked(k)==="No"&&!NON_DEV_ITEMS.has(k);tr.classList.toggle("bad",no);if(no)bad++});
   const std=parseFloat(checked("std")||"-5");
   let nogo=checked("disp")==="NO GO"?1:0;
   const rv=$("#tempRead").value;
@@ -967,7 +969,7 @@ const fileTag=q=>q?"-"+q.replace(/[^a-z0-9]+/gi,"_").replace(/^_|_$/g,"").slice(
 function saveFile(name,text,type){
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
-function noCount(d){return Object.keys(d.yn||{}).filter(k=>/^[ab]\d+$/.test(k)&&d.yn[k]==="No").length}
+function noCount(d){return Object.keys(d.yn||{}).filter(k=>/^[ab]\d+$/.test(k)&&!NON_DEV_ITEMS.has(k)&&d.yn[k]==="No").length}
 function dayCsv(){
   const {a,b,rows,q:sq}=rangeRecs();
   if(!rows.length){toast("No records match");return}
@@ -987,7 +989,7 @@ function formHdrHtml(dt,dc=loadDoc()){
 function buildRecordFormHtml(r){
   const e=esc,V=v=>e(v)||"&nbsp;",OPT=(on,t)=>`<span class="opt${on?" sel":""}"><span class="bx">${on?"&#10006;":""}</span>${t}</span>`;
   const Y=(d,k)=>(d.yn||{})[k];
-  const mk=(d,k,want)=>Y(d,k)===want?`<b class="${want==="No"?"bad":""}">&#10003;</b>`:"";
+  const mk=(d,k,want)=>Y(d,k)===want?`<b class="${want==="No"&&!NON_DEV_ITEMS.has(k)?"bad":""}">&#10003;</b>`:"";
   const chk=(d,items,pre)=>items.map((t,i)=>{const k=pre+i;return `<tr><td class="n">${i+1}.</td><td>${t}</td><td class="c">${mk(d,k,"Yes")}</td><td class="c">${mk(d,k,"No")}</td><td>${V((d.rm||{})[k])}</td><td>${V((d.ac||{})[k])}</td></tr>`}).join("");
   const head=t=>`<tr><th rowspan="2" class="n">${t[0]}</th><th rowspan="2" class="l">${t[1]}</th><th colspan="2">CONFORMANCE</th><th rowspan="2">REMARKS</th><th rowspan="2">ACTION TAKEN</th></tr><tr><th class="yn">YES</th><th class="yn">NO</th></tr>`;
   const d=r.data,f=d.f,t=d.t||{},g=d.sg||{};
