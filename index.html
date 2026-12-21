@@ -133,6 +133,11 @@ tr.bad td{background:var(--failbg)}
 .spg .ei{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
 .spg .r{display:flex;align-items:baseline;gap:3px;line-height:11px;white-space:nowrap;font-size:8.5px}.spg .r b{font-weight:700}
 .spg .v{flex:1;min-width:0;border-bottom:1px solid #000;padding:0 3px;overflow:hidden;text-overflow:ellipsis;min-height:10px}
+.spg .prd{display:flex;align-items:baseline;gap:4px;font-size:8px;line-height:11px;padding:1px 0}
+.spg .prd b{font-weight:700;white-space:nowrap}
+.spg .prd .pv{flex:1;min-width:0;border-bottom:1px solid #000;padding:0 3px;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:10px}
+.spg .prd .pq{white-space:nowrap;margin-left:6px}
+.spg .prd .pq u{text-decoration:none;border-bottom:1px solid #000;padding:0 4px;font-weight:700}
 .spg .opt{display:inline-block;padding:0 4px 0 0;color:#555;font-weight:700}.spg .opt .bx{display:inline-block;width:11px;height:11px;border:1px solid #000;margin-right:3px;vertical-align:-2px;text-align:center;font-size:9px;line-height:9px;font-weight:900;color:#000}.spg .opt.sel{color:#000}
 .spg .rf th{font-size:7.5px;font-weight:700;text-align:center}.spg .rf th.bar{font-size:8px;padding:1px}.spg .rf td.tm{font-size:8px;line-height:11px;width:32%;vertical-align:top}.spg .rf td.c{text-align:center;font-size:8px}.spg .rf td.big{font-size:13px}.spg .rf u{text-decoration:none;border-bottom:1px solid #000;padding:0 2px}
 .spg .ag{display:flex;gap:10px;align-items:flex-end;flex:1;min-height:30px}
@@ -531,7 +536,7 @@ body { min-height:100vh; }
 <div class="main" id="viewSheet" hidden>
   <section class="card noprint">
     <h2>Acknowledgement receipt</h2>
-    <p class="note" style="margin-bottom:12px">Pinagsasama ang mga na-submit na inspection (details ng truck, internal reefer van temperature, at agreement ng trucker kasama ang pirma niya) sa isang printable na report. Maraming trucks ang magkakasama sa isang papel.</p>
+    <p class="note" style="margin-bottom:12px">Pinagsasama ang mga na-submit na inspection (details ng truck, mga ikinargang produkto, internal reefer van temperature, at agreement ng trucker kasama ang pirma niya) sa isang printable na report. Maraming trucks ang magkakasama sa isang papel.</p>
     <div class="grid" style="align-items:end">
       <div><label for="sFrom">From date</label><input type="date" id="sFrom"></div>
       <div><label for="sTo">To date</label><input type="date" id="sTo"></div>
@@ -1326,9 +1331,11 @@ function sheetEntry(r,n){
   const OPT=(on,x)=>`<span class="opt${on?" sel":""}"><span class="bx">${on?"&#10006;":""}</span>${x}</span>`;
   const row=(l,v)=>`<div class="r"><b>${l}</b><span class="v">${V(v)}</span></div>`;
   const std=Y("std"),dsp=Y("disp"),who=f.ack||f.agree||"",docAtt=[Y("coa"),f.docAttach].filter(Boolean).join(" — ");
+  const prodsLoaded=(d.rows||[]).filter(p=>p&&(p.item||p.pdate)).map(p=>{const nm=String(p.item||"").trim(),pd=String(p.pdate||"").trim();return nm&&pd?`${nm} (${pd})`:(nm||pd)}).join(", ");
   return `<div class="ent"><div class="eh"><span><b>#${n}</b> &middot; ${e(dkey(r))} ${e(hhmm(r))}</span><span>${e(formNo(docOf(d)))} &middot; ${isDone(d)?"Dispatched":"Pending"}</span></div>
 <div class="ei"><div><div class="r"><b>${OPT(d.type==="Receiving","RECEIVING")} ${OPT(d.type==="Issuing","ISSUING")}</b></div>${row("TRUCKER NAME:",f.trucker)}${row("TRUCK PLATE NUMBER:",f.plate)}${row("TRUCK SEAL NUMBER:",f.seal)}</div>
 <div>${row("DESTINATION:",f.dest)}${row("DOCUMENT ATTACHMENT AVAILABILITY:",docAtt)}${row("NMIS / COM / VQC #:",f.nmis)}${row("DR. NO. / INVOICE #:",f.dr)}${row("MEAT VAN #:",f.van)}</div></div>
+<div class="prd"><b>PRODUCT(S) LOADED:</b><span class="pv">${V(prodsLoaded)}</span>${f.totQty?`<span class="pq"><b>TOTAL QTY:</b> <u>${V(f.totQty)}</u></span>`:""}</div>
 <table class="rf"><tr><th colspan="4" class="bar">INTERNAL REEFER VAN TEMPERATURE PRIOR TO RECEIVING OR LOADING</th></tr>
 <tr><td rowspan="2" class="tm"><b>Arrival:</b> <u>${V(fmt12(t.time0))}</u><br><b>Start Loading:</b> <u>${V(fmt12(t.time1))}</u><br><b>Finished Loading:</b> <u>${V(fmt12(t.time2))}</u><br><b>Departure:</b> <u>${V(fmt12(t.time3))}</u></td><th>STANDARD TEMPERATURE</th><th>ACTUAL READING</th><th>DISPOSITION FOR RECEIVING OR LOADING</th></tr>
 <tr><td class="c">${OPT(std==="-5","&minus;5.0&deg;C")} ${OPT(std==="-10","&minus;10.0&deg;C")} ${OPT(std==="-12","&minus;12.0&deg;C")}</td><td class="c big">${V(f.tempRead||t.read0)}</td><td class="c">${OPT(dsp==="GO","GO")} &nbsp; ${OPT(dsp==="NO GO","NO GO")}</td></tr></table>
