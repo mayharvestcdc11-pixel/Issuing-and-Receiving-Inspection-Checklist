@@ -25,7 +25,35 @@
   let supabaseClient = null;
   let isSyncing = false;
   let pushTimer = null;
+  let realtimePullTimer = null;
   let lastServerUpdatedAt = '';
+  let lastAutoPushSignature = '';
+  let lastPushCompletedAt = 0;
+  let pendingPushAfterSync = false;
+
+  function sameIsoTimestamp(a, b) {
+    if (!a || !b) return false;
+    if (String(a) === String(b)) return true;
+    const ta = Date.parse(a);
+    const tb = Date.parse(b);
+    return Number.isFinite(ta) && Number.isFinite(tb) && ta === tb;
+  }
+
+  function stableStringify(val) {
+    if (val === null || typeof val !== 'object') {
+      return JSON.stringify(val);
+    }
+    if (Array.isArray(val)) {
+      return '[' + val.map((item) => (item === undefined ? 'null' : stableStringify(item))).join(',') + ']';
+    }
+    const keys = Object.keys(val).sort();
+    const parts = [];
+    for (const k of keys) {
+      if (val[k] === undefined) continue;
+      parts.push(JSON.stringify(k) + ':' + stableStringify(val[k]));
+    }
+    return '{' + parts.join(',') + '}';
+  }
 
   function hasWindow() {
     return typeof window !== 'undefined' && typeof localStorage !== 'undefined';
@@ -52,8 +80,19 @@
           schema: 'public',
           table: 'party_sync',
           filter: `room=eq.${SUPABASE_ROOM}`
-        }, () => {
-          pullFromClouds(true, true);
+        }, (evt) => {
+          const incomingUpdatedAt = evt && evt.new && evt.new.updated_at;
+          if (incomingUpdatedAt && sameIsoTimestamp(incomingUpdatedAt, lastServerUpdatedAt)) {
+            return;
+          }
+          if (!incomingUpdatedAt && Date.now() - lastPushCompletedAt < 2000) {
+            return;
+          }
+          if (realtimePullTimer) clearTimeout(realtimePullTimer);
+          realtimePullTimer = setTimeout(() => {
+            realtimePullTimer = null;
+            pullFromClouds(true, true);
+          }, 300);
         })
         .subscribe();
     } catch (e) {
@@ -175,7 +214,9 @@
     (Array.isArray(local.records) ? local.records : []).forEach(absorbRecord);
     (Array.isArray(incoming.records) ? incoming.records : []).forEach(absorbRecord);
 
-    const records = Array.from(recordMap.values()).sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0));
+    const records = Array.from(recordMap.values()).sort(
+      (a, b) => Number(b.ts || 0) - Number(a.ts || 0) || String(a.id || '').localeCompare(String(b.id || ''))
+    );
 
     const locDoc = local.doc && typeof local.doc === 'object' ? local.doc : null;
     const incDoc = incoming.doc && typeof incoming.doc === 'object' ? incoming.doc : null;
@@ -273,23 +314,38 @@
       return out;
     };
 
-    const norm = (p) => JSON.stringify({
-      records: Array.isArray(p.records) ? p.records : [],
-      doc: p.doc && typeof p.doc === 'object' ? p.doc : null,
-      docHist: Array.isArray(p.docHist) ? p.docHist : [],
-      deletedIds: Array.isArray(p.deletedIds) ? p.deletedIds : [],
-      resetAt: Number(p.resetAt) || 0,
-      qaPin: p.qaPin && typeof p.qaPin === 'object' && p.qaPin.hash ? { hash: p.qaPin.hash, updatedAt: Number(p.qaPin.updatedAt) || 0 } : null,
-      sigRegistry: normSigs(p.sigRegistry),
-      personnelRegistry: normPers(p.personnelRegistry)
-    });
+    const norm = (p) => {
+      const sortedRecords = (Array.isArray(p.records) ? p.records : [])
+        .slice()
+        .sort((a, b) => Number((b && b.ts) || 0) - Number((a && a.ts) || 0) || String((a && a.id) || '').localeCompare(String((b && b.id) || '')));
+      const sortedHist = (Array.isArray(p.docHist) ? p.docHist : [])
+        .slice()
+        .sort((a, b) => {
+          const da = Number((a && a.at) || 0) - Number((b && b.at) || 0);
+          if (da !== 0) return da;
+          const ka = `${(a && a.code) || ''}|${(a && a.rev) || ''}|${(a && a.revDate) || ''}|${(a && a.effDate) || ''}|${(a && a.reason) || ''}`;
+          const kb = `${(b && b.code) || ''}|${(b && b.rev) || ''}|${(b && b.revDate) || ''}|${(b && b.effDate) || ''}|${(b && b.reason) || ''}`;
+          return ka.localeCompare(kb);
+        });
+      const sortedDeleted = Array.from(new Set((Array.isArray(p.deletedIds) ? p.deletedIds : []).map(String))).filter(Boolean).sort();
+      return stableStringify({
+        records: sortedRecords,
+        doc: p.doc && typeof p.doc === 'object' ? p.doc : null,
+        docHist: sortedHist,
+        deletedIds: sortedDeleted,
+        resetAt: Number(p.resetAt) || 0,
+        qaPin: p.qaPin && typeof p.qaPin === 'object' && p.qaPin.hash ? { hash: p.qaPin.hash, updatedAt: Number(p.qaPin.updatedAt) || 0 } : null,
+        sigRegistry: normSigs(p.sigRegistry),
+        personnelRegistry: normPers(p.personnelRegistry)
+      });
+    };
 
     const merged = { records, doc, docHist, deletedIds, resetAt, qaPin, sigRegistry, personnelRegistry };
     const mergedJson = norm(merged);
     const changedLocal = mergedJson !== norm(local);
     const needsPush = mergedJson !== norm(incoming);
 
-    return { records, doc, docHist, deletedIds, resetAt, qaPin, sigRegistry, personnelRegistry, changedLocal, needsPush };
+    return { records, doc, docHist, deletedIds, resetAt, qaPin, sigRegistry, personnelRegistry, changedLocal, needsPush, signature: mergedJson };
   }
 
   function readLocalPayload() {
@@ -326,14 +382,19 @@
   }
 
   function schedulePush() {
+    lastAutoPushSignature = '';
     const nowIso = new Date().toISOString();
     setLocalTimestamp(nowIso);
     if (pushTimer) clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => pushToClouds(nowIso), DEBOUNCE_MS);
+    pushTimer = setTimeout(() => pushToClouds(nowIso, false), DEBOUNCE_MS);
   }
 
-  async function pushToClouds(explicitIso) {
-    if (isSyncing) return false;
+  async function pushToClouds(explicitIso, isAutoPush = false) {
+    if (!isAutoPush) lastAutoPushSignature = '';
+    if (isSyncing) {
+      pendingPushAfterSync = true;
+      return false;
+    }
     isSyncing = true;
     setCloudStatus('syncing', 'Saving to Cloud...');
     const nowIso = explicitIso || new Date().toISOString();
@@ -351,6 +412,7 @@
         if (!error) {
           supaOk = true;
           lastServerUpdatedAt = nowIso;
+          lastPushCompletedAt = Date.now();
         }
         else console.warn('[MHC Issuing] Supabase push error:', error);
       } catch (e) {
@@ -364,6 +426,10 @@
       setCloudStatus('offline', 'Saved Locally');
     }
     isSyncing = false;
+    if (pendingPushAfterSync) {
+      pendingPushAfterSync = false;
+      schedulePush();
+    }
     return supaOk;
   }
 
@@ -376,6 +442,7 @@
     let connected = false;
     let incoming = null;
     let shouldPushAfter = false;
+    let autoPushSig = '';
 
     if (supabaseClient) {
       try {
@@ -385,9 +452,13 @@
             .select('updated_at')
             .eq('room', SUPABASE_ROOM)
             .limit(1);
-          if (!metaErr && metaRows && metaRows.length && metaRows[0].updated_at === lastServerUpdatedAt) {
+          if (!metaErr && metaRows && metaRows.length && sameIsoTimestamp(metaRows[0].updated_at, lastServerUpdatedAt)) {
             setCloudStatus('online', 'Cloud Live');
             isSyncing = false;
+            if (pendingPushAfterSync) {
+              pendingPushAfterSync = false;
+              schedulePush();
+            }
             return true;
           }
         }
@@ -433,18 +504,24 @@
           window.mhcIssuingApplyCloud();
         }
       }
-      if (merged.needsPush) {
+      if (merged.needsPush && merged.signature !== lastAutoPushSignature) {
         shouldPushAfter = true;
+        autoPushSig = merged.signature;
       }
     } else if (connected && (local.records.length || local.doc || local.docHist.length || local.resetAt > 0 || local.qaPin || Object.keys(local.sigRegistry || {}).length || Object.keys(local.personnelRegistry || {}).length)) {
       shouldPushAfter = true;
+      autoPushSig = '';
     }
 
     setCloudStatus(connected ? 'online' : 'offline', connected ? 'Cloud Live' : 'Saved Locally');
     isSyncing = false;
 
     if (shouldPushAfter) {
-      await pushToClouds();
+      if (autoPushSig) lastAutoPushSignature = autoPushSig;
+      await pushToClouds(undefined, true);
+    } else if (pendingPushAfterSync) {
+      pendingPushAfterSync = false;
+      schedulePush();
     }
     return connected;
   }
@@ -453,7 +530,8 @@
     push: schedulePush,
     pushNow: pushToClouds,
     pull: (silent = false) => pullFromClouds(silent, true),
-    mergePayloads
+    mergePayloads,
+    sameIsoTimestamp
   };
 
   if (typeof window !== 'undefined') {
