@@ -419,7 +419,6 @@ body { min-height:100vh; }
       <label>Is the ITME calibration still acceptable?</label><div class="yn" data-yn="calOk"></div>
       <p class="note">If yes, record the correction factor. If no, submit the ITME for calibration.</p>
       <label for="corr">Correction factor</label><input id="corr" data-f>
-      <label for="therm">Thermometer</label><input id="therm" data-f>
       <label for="itme1">ITME code</label><input id="itme1" data-f>
       <label for="due1">Calibration due date</label><input type="date" id="due1" data-f>
     </div>
@@ -989,7 +988,7 @@ function buildRecordFormHtml(r){
 <tr><td></td><td>MEAT VAN #: <u>${V(f.van)}</u></td></tr></table>
 <table class="ck">${head(["A.","TRUCK COMPLIANCE TO STANDARD"])}${chk(d,A,"a")}</table>
 <table class="ck">${head(["B.","PERSONAL HYGIENE"])}${chk(d,B,"b")}</table>
-<table class="th"><tr><td><b>ICE POINT VERIFICATION METHOD</b><br>Is the ITME calibration still acceptable? Yes or No: <u>${V(Y(d,"calOk"))}</u><br>If Yes, what is the correction factor? <u>${V(f.corr)}</u><br>If No, submit the ITME for calibration.<br>Thermometer: <b>${V(f.therm)}</b><br>ITME code: <u>${V(f.itme1)}</u> &nbsp; Calibration due date: <u>${V(f.due1)}</u></td>
+<table class="th"><tr><td><b>ICE POINT VERIFICATION METHOD</b><br>Is the ITME calibration still acceptable? Yes or No: <u>${V(Y(d,"calOk"))}</u><br>If Yes, what is the correction factor? <u>${V(f.corr)}</u><br>If No, submit the ITME for calibration.<br>ITME code: <u>${V(f.itme1)}</u> &nbsp; Calibration due date: <u>${V(f.due1)}</u></td>
 <td><b>SANITATION VERIFICATION METHOD</b><br>Is the thermometer clean and sanitized prior to use? <u>${V(Y(d,"sanOk"))}</u><br>If Yes, proceed checking internal carcass temperature.<br>If No, clean and sanitize the thermometer first before use.</td></tr></table>
 <table class="ck"><tr><th colspan="4" class="bar">CORRECTION / CORRECTIVE ACTIONS TAKEN (When there is a deviation)</th></tr>
 <tr><td colspan="4" class="tall"><b>Corrective action taken:</b> ${V(f.corrective)}</td></tr>
