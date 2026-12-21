@@ -282,6 +282,12 @@ body { min-height:100vh; }
 #viewForm.is-locked input:disabled,#viewForm.is-locked select:disabled,#viewForm.is-locked textarea:disabled{opacity:1;color:var(--ink);cursor:not-allowed}
 #viewForm.is-locked .sigpad .box,#viewForm.is-locked .yn label,#viewForm.is-locked .seg button{pointer-events:none;cursor:not-allowed}
 #viewForm.is-locked [data-del],#viewForm.is-locked #addRow,#viewForm.is-locked [data-clr],#viewForm.is-locked #btnAckCam,#viewForm.is-locked #btnAckUpload,#viewForm.is-locked #btnAckClear,#viewForm.is-locked .submitbar{display:none!important}
+.day-table-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.day-table-head h2{margin:0}
+.day-plate-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;justify-content:flex-end;min-width:240px}
+.day-plate-bar input[type="search"]{max-width:290px;min-width:180px;flex:1}
+.day-all-dates{display:inline-flex;align-items:center;gap:5px;margin:0;font-size:.82rem;color:var(--muted);cursor:pointer;white-space:nowrap;user-select:none}
+.day-all-dates input{width:auto;margin:0}
 
 .sync-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:.8rem;font-weight:700;background:var(--surface);color:var(--ink);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
 .sync-pill[data-state="online"]{border-color:var(--pass);color:var(--pass);background:var(--passbg)}
@@ -545,7 +551,13 @@ body { min-height:100vh; }
     <div id="dayChips" class="chips noprint"></div>
   </section>
   <section class="card">
-    <h2 id="dayTitle"></h2>
+    <div class="day-table-head">
+      <h2 id="dayTitle"></h2>
+      <div class="day-plate-bar noprint">
+        <input type="search" id="dayPlateSearch" placeholder="🔍 Search plate no. (e.g. CAI3404)" aria-label="Search by plate number" autocomplete="off">
+        <label class="day-all-dates"><input type="checkbox" id="dayPlateAllDates"> All dates</label>
+      </div>
+    </div>
     <div class="tw"><table id="tDay" style="min-width:760px"><thead><tr><th>Time</th><th>Type</th><th>Plate no.</th><th>Trucker</th><th>Products</th><th>DR / Invoice</th><th>Destination</th><th>Total QTY</th><th>Status</th><th class="noprint"></th></tr></thead><tbody></tbody></table></div>
     <p class="note" id="dayEmpty"></p>
   </section>
@@ -951,16 +963,44 @@ function renderRecs(){
   $("#recsD").innerHTML=D.length?D.map(li).join(""):'<li class="empty">Nothing dispatched yet today.</li>';
   if(view==="days")renderDays();
 }
+function plateMatches(plate,query){
+  const nq=String(query||"").toLowerCase().replace(/[\s-]+/g,"");
+  if(!nq)return true;
+  return String(plate||"").toLowerCase().replace(/[\s-]+/g,"").includes(nq);
+}
 function dayRecs(){return load().filter(r=>dkey(r)===day).sort((a,b)=>tsOf(a)-tsOf(b))}
 function renderDays(){
   const all=load(),dates={};
   all.forEach(r=>{const k=dkey(r);(dates[k]=dates[k]||{n:0,p:0}).n++;if(!isDone(r.data))dates[k].p++});
   $("#dayChips").innerHTML=Object.keys(dates).sort().reverse().map(k=>`<button type="button" class="chip ${k===day?"on":""}" data-day="${k}">${k} · ${dates[k].n}${dates[k].p?" ("+dates[k].p+" pending)":""}</button>`).join("")||'<span class="note">No records yet.</span>';
   $("#dayPick").value=day;
-  const rows=dayRecs(),done=rows.filter(r=>isDone(r.data)).length;
-  $("#dayTitle").textContent=`Records for ${day} — ${rows.length} truck${rows.length===1?"":"s"}, ${done} dispatched, ${rows.length-done} pending`;
-  $("#dayEmpty").textContent=rows.length?"":"No trucks were logged on this date.";
-  $("#tDay tbody").innerHTML=rows.map(r=>{const f=r.data.f,lk=isLocked(r.data);return `<tr><td>${hhmm(r)}</td><td>${esc(r.data.type)}</td><td><strong>${esc(f.plate)}</strong></td><td>${esc(f.trucker)}</td><td>${prodList(r.data,"<br>")||"&ndash;"}</td><td>${esc(f.dr)}</td><td>${esc(f.dest)}</td><td>${esc(f.totQty)}</td><td>${tags(r)}</td><td class="noprint"><span class="actions"><button class="ghost" data-open="${r.id}">${lk?"View":"Open"}</button><button class="ghost" type="button" data-pdf="${r.id}">PDF</button>${lk?"":`<button class="danger" data-rm="${r.id}" aria-label="Delete">×</button>`}</span></td></tr>`}).join("");
+  const pq=($("#dayPlateSearch")?$("#dayPlateSearch").value:"").trim();
+  const allDates=Boolean($("#dayPlateAllDates")&&$("#dayPlateAllDates").checked);
+  const source=allDates?all.slice().sort((a,b)=>dkey(b).localeCompare(dkey(a))||tsOf(b)-tsOf(a)):dayRecs();
+  const rows=pq?source.filter(r=>plateMatches(r.data.f.plate,pq)):source;
+  const done=rows.filter(r=>isDone(r.data)).length;
+  const qNote=pq?` matching "${pq}"`:"";
+  $("#dayTitle").textContent=allDates
+    ? `All dates — ${rows.length} truck${rows.length===1?"":"s"}${qNote}, ${done} dispatched, ${rows.length-done} pending`
+    : `Records for ${day} — ${rows.length} truck${rows.length===1?"":"s"}${qNote}, ${done} dispatched, ${rows.length-done} pending`;
+  const emptyEl=$("#dayEmpty");
+  if(rows.length){
+    emptyEl.textContent="";
+  }else if(pq&&!allDates){
+    const otherMatches=all.filter(r=>plateMatches(r.data.f.plate,pq)).length;
+    if(otherMatches>0){
+      emptyEl.innerHTML=`No truck matching plate "<b>${esc(pq)}</b>" on ${esc(day)}. <button type="button" class="ghost" id="btnSearchAllPlates" style="padding:3px 10px;font-size:.82rem;margin-left:6px">Search all dates (${otherMatches} found)</button>`;
+      const btn=$("#btnSearchAllPlates");
+      if(btn)btn.onclick=()=>{if($("#dayPlateAllDates"))$("#dayPlateAllDates").checked=true;renderDays()};
+    }else{
+      emptyEl.textContent=`No records found matching plate "${pq}".`;
+    }
+  }else if(pq){
+    emptyEl.textContent=`No records found matching plate "${pq}".`;
+  }else{
+    emptyEl.textContent="No trucks were logged on this date.";
+  }
+  $("#tDay tbody").innerHTML=rows.map(r=>{const f=r.data.f,lk=isLocked(r.data);const timeCell=allDates?`${esc(dkey(r))}<br><span class="note">${hhmm(r)}</span>`:hhmm(r);return `<tr><td>${timeCell}</td><td>${esc(r.data.type)}</td><td><strong>${esc(f.plate)}</strong></td><td>${esc(f.trucker)}</td><td>${prodList(r.data,"<br>")||"&ndash;"}</td><td>${esc(f.dr)}</td><td>${esc(f.dest)}</td><td>${esc(f.totQty)}</td><td>${tags(r)}</td><td class="noprint"><span class="actions"><button class="ghost" data-open="${r.id}">${lk?"View":"Open"}</button><button class="ghost" type="button" data-pdf="${r.id}">PDF</button>${lk?"":`<button class="danger" data-rm="${r.id}" aria-label="Delete">×</button>`}</span></td></tr>`}).join("");
 }
 function setView(v){
   view=v;$("#viewForm").hidden=v!=="form";$("#viewDays").hidden=v!=="days";$("#viewDoc").hidden=v!=="doc";$("#viewSheet").hidden=v!=="sheet";if($("#viewSigs"))$("#viewSigs").hidden=v!=="sigs";$(".log").hidden=v!=="days";$(".layout").classList.toggle("solo",v!=="days");
@@ -1246,7 +1286,8 @@ document.querySelectorAll('[data-yn="calOk"]').forEach(b=>b.innerHTML=ynHTML("ca
 ["odor","pack","label"].forEach(n=>document.querySelectorAll(`[data-yn="${n}"]`).forEach(b=>b.innerHTML=ynHTML(n,true)));
 document.querySelectorAll('[data-yn="sanOk"]').forEach(b=>b.innerHTML=ynHTML("sanOk"));
 
-document.addEventListener("input",e=>{if(e.target.id==="q")return renderRecs();if(e.target.closest("#tP"))readRows();update()});
+document.addEventListener("input",e=>{if(e.target.id==="q")return renderRecs();if(e.target.id==="dayPlateSearch")return renderDays();if(e.target.closest("#tP"))readRows();update()});
+if($("#dayPlateAllDates"))$("#dayPlateAllDates").addEventListener("change",renderDays);
 document.addEventListener("change",update);
 document.addEventListener("click",e=>{
   const t=e.target;
