@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2026-12-29.2';
+  const APP_VERSION = '2026-12-29.3';
 
   const RECORDS_KEY = 'qac032_04_records';
   const DOC_KEY = 'qac032_04_doc';
