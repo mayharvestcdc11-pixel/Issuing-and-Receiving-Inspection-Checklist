@@ -1,10 +1,21 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "issuing-and-receiving-inspection-checklist",
-  "compatibility_date": "2026-12-07",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-29",
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mhc-issuing-receiving-db",
+      "database_id": "abba2bc8-d969-470e-bc04-2f543607f877",
+      "migrations_dir": "migrations"
+    }
+  ],
   "observability": {
     "enabled": true,
     "traces": {

@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QAC032-04 Issuing & Receiving Inspection</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
@@ -444,6 +443,9 @@ body { min-height:100vh; }
 .edit-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:10px 14px;margin-bottom:12px;color:#1e3a8a}
 .edit-banner[hidden]{display:none!important}
 .edit-banner strong{display:block;font-size:.94rem}
+.conflict-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:10px 14px;margin-bottom:12px;color:#92400e}
+.conflict-banner[hidden]{display:none!important}
+.conflict-banner strong{display:block;font-size:.94rem}
 .pr-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .pr-filters{display:flex;flex-wrap:wrap;gap:6px}
 .pr-search{width:min(100%,300px)}
@@ -482,6 +484,15 @@ body { min-height:100vh; }
   </div>
   <div class="actions">
     <button type="button" class="ghost" id="editBackPreRegBtn">&larr; Back to Pre-Register</button>
+  </div>
+</div>
+<div id="conflictBanner" class="conflict-banner noprint" hidden>
+  <div>
+    <strong id="conflictBannerTitle">⚠️ Concurrent Edit Detected</strong>
+    <div class="note" id="conflictBannerMeta" style="color:#92400e">Na-update ng ibang device ang record na ito habang naka-open sa'yo. I-click ang Reload Latest bago mag-save para hindi ma-overwrite.</div>
+  </div>
+  <div class="actions">
+    <button type="button" class="ghost" id="conflictReloadBtn" style="border-color:#d97706;color:#92400e">↻ Reload Latest</button>
   </div>
 </div>
 <div id="lockBanner" class="lock-banner noprint" hidden>
@@ -1005,6 +1016,7 @@ function prevDoc(){
 const $=s=>document.querySelector(s);
 let state={type:"",yn:{},rows:[],temps:{},checks:{},ackPhoto:"",ackPhotoAt:""};
 let editingId=null;
+let editingBaseUpdatedAt=0;
 
 function ynHTML(name,sym){return `<label class="y"${sym?' title="Conforms"':""}><input type="radio" name="${name}" value="Yes">${sym?"✓":"Yes"}</label><label class="no"${sym?' title="Does not conform"':""}><input type="radio" name="${name}" value="No">${sym?"✗":"No"}</label>`}
 function buildChecklist(id,items,pre){
@@ -1783,9 +1795,14 @@ function save(){
     delete data.locked;
     delete data.lockedAt;
   }
+  const cb=$("#conflictBanner");
+  if(cb&&!cb.hidden){
+    if(!confirm("Na-update ng ibang device ang record na ito. Sigurado ka bang i-o-overwrite mo ang changes nila?"))return;
+  }
   const dev=$("#badge").classList.contains("ng");let list=load();
-  if(editingId&&list.some(r=>r.id===editingId)){list=list.map(r=>r.id===editingId?{id:r.id,ts:r.ts,updatedAt:Date.now(),dev,data}:r)}
-  else{list.unshift({id:"r"+Date.now(),ts:Date.now(),updatedAt:Date.now(),dev,data})}
+  const saveTs=Date.now();
+  if(editingId&&list.some(r=>r.id===editingId)){list=list.map(r=>r.id===editingId?{id:r.id,ts:r.ts,updatedAt:saveTs,dev,data}:r);editingBaseUpdatedAt=saveTs}
+  else{list.unshift({id:"r"+saveTs,ts:saveTs,updatedAt:saveTs,dev,data});editingBaseUpdatedAt=saveTs}
   const ok=store(list);
   if(ok){
     if(willLock)toast(`${data.f.plate} finalized & locked (complete)`);
@@ -1797,7 +1814,7 @@ function save(){
   if(ok)fresh();
   renderRecs();
 }
-function fresh(){editingId=null;typeWarned=false;apply({type:"",rows:Array.from({length:5},()=>({})),f:{date:ymd(new Date())}});setFormLocked(false)}
+function fresh(){editingId=null;editingBaseUpdatedAt=0;typeWarned=false;const cb=$("#conflictBanner");if(cb)cb.hidden=true;apply({type:"",rows:Array.from({length:5},()=>({})),f:{date:ymd(new Date())}});setFormLocked(false)}
 
 buildChecklist("#tA",A,"a");buildChecklist("#tB",B,"b");
 document.querySelectorAll('[data-yn="coa"]').forEach(b=>b.innerHTML=ynHTML("coa"));
@@ -1948,7 +1965,7 @@ document.addEventListener("click",e=>{
   const nv=t.closest("[data-view]");if(nv)setView(nv.dataset.view);
   if(t.dataset.day){day=t.dataset.day;renderDays()}
   if(t.dataset.del!==undefined){if(formLocked)return;readRows();state.rows.splice(+t.dataset.del,1);renderRows();update()}
-  if(t.dataset.open){const r=load().find(x=>x.id===t.dataset.open);if(r){editingId=r.id;apply(r.data);const lk=isLocked(r.data);setFormLocked(lk,r);setView("form");renderRecs();scrollTo({top:0,behavior:"smooth"});if(lk)toast("🔒 Read-only mode: Hindi na maaaring i-edit ang report na ito.",3500)}}
+  if(t.dataset.open){const r=load().find(x=>x.id===t.dataset.open);if(r){editingId=r.id;editingBaseUpdatedAt=Number(r.updatedAt||r.ts||0);if($("#conflictBanner"))$("#conflictBanner").hidden=true;apply(r.data);const lk=isLocked(r.data);setFormLocked(lk,r);setView("form");renderRecs();scrollTo({top:0,behavior:"smooth"});if(lk)toast("🔒 Read-only mode: Hindi na maaaring i-edit ang report na ito.",3500)}}
   if(t.dataset.pdf){const r=load().find(x=>x.id===t.dataset.pdf);if(r)previewSinglePdf(r)}
   if(t.dataset.rm){const target=load().find(x=>x.id===t.dataset.rm);if(target&&isLocked(target.data)){toast("🔒 Locked: Gamitin ang Admin/QA Reset Records kung kailangan.",3500);return}if(confirm("Delete this record?")){markDeleted(t.dataset.rm);store(load().filter(x=>x.id!==t.dataset.rm));if(editingId===t.dataset.rm){editingId=null;setFormLocked(false)}renderRecs()}}
 });
@@ -2000,10 +2017,21 @@ if($("#pinSave"))$("#pinSave").onclick=async()=>{
   if(!verifyQaPin(cur)){toast("Current Admin / QA PIN is incorrect",3200);$("#pinCur").focus();return}
   if(nw.length<4){toast("New PIN must be at least 4 characters",3200);$("#pinNew").focus();return}
   if(nw!==cf){toast("New PIN and Confirm PIN do not match",3200);$("#pinConf").focus();return}
+  let prevPinRaw=null;
   try{
+    prevPinRaw=localStorage.getItem(PINKEY);
     localStorage.setItem(PINKEY,JSON.stringify({hash:sha256Hex(nw),updatedAt:Date.now()}));
+    if(window.mhcIssuingSync){
+      const ok=await window.mhcIssuingSync.pushNow({authPinHash:sha256Hex(cur)});
+      const err=window.mhcIssuingSync.getLastError&&window.mhcIssuingSync.getLastError();
+      if(!ok&&err&&err.status===403){
+        if(prevPinRaw===null)localStorage.removeItem(PINKEY);else localStorage.setItem(PINKEY,prevPinRaw);
+        await window.mhcIssuingSync.pull(true);
+        toast("Server rejected PIN change (incorrect current PIN)",3800);
+        return;
+      }
+    }
     $("#pinCur").value="";$("#pinNew").value="";$("#pinConf").value="";
-    if(window.mhcIssuingSync)await window.mhcIssuingSync.pushNow();
     toast("Admin / QA PIN updated and synced");
   }catch(e){toast("Could not save PIN in this browser")}
 };
@@ -2070,7 +2098,18 @@ if($("#rstExec"))$("#rstExec").onclick=async()=>{
     try{localStorage.setItem(KEY,JSON.stringify(remaining))}catch(_){}
     if(editingId&&rmSet.has(editingId))editingId=null;
   }
-  if(window.mhcIssuingSync)await window.mhcIssuingSync.pushNow();
+  if(window.mhcIssuingSync){
+    const ok=await window.mhcIssuingSync.pushNow({authPinHash:sha256Hex(pin)});
+    const err=window.mhcIssuingSync.getLastError&&window.mhcIssuingSync.getLastError();
+    if(!ok&&err&&err.status===403){
+      await window.mhcIssuingSync.pull(true);
+      renderRecs();
+      renderDays();
+      updCount();
+      toast("Server rejected reset (Admin / QA PIN verification failed)",4200);
+      return;
+    }
+  }
   renderRecs();
   renderDays();
   updCount();
@@ -2093,7 +2132,7 @@ function closeUnlockModal(){
   if($("#unlockPin"))$("#unlockPin").value="";
   if($("#unlockErr"))$("#unlockErr").textContent="";
 }
-function execUnlockReport(){
+async function execUnlockReport(){
   const errEl=$("#unlockErr");
   const pin=($("#unlockPin")?$("#unlockPin").value:"").trim();
   if(!verifyQaPin(pin)){
@@ -2104,11 +2143,12 @@ function execUnlockReport(){
   const targetId=unlockTargetId||editingId;
   let list=load();
   let updated=null;
+  const unlockTs=Date.now();
   list=list.map(r=>{
     if(r.id!==targetId)return r;
-    const nextData=Object.assign({},r.data,{locked:false,unlockedAt:Date.now()});
+    const nextData=Object.assign({},r.data,{locked:false,unlockedAt:unlockTs});
     delete nextData.lockedAt;
-    updated=Object.assign({},r,{updatedAt:Date.now(),data:nextData});
+    updated=Object.assign({},r,{updatedAt:unlockTs,data:nextData});
     return updated;
   });
   if(!updated){
@@ -2119,8 +2159,22 @@ function execUnlockReport(){
     if(errEl)errEl.textContent="Could not save unlock state in this browser.";
     return;
   }
+  if(window.mhcIssuingSync){
+    const ok=await window.mhcIssuingSync.pushNow({authPinHash:sha256Hex(pin)});
+    const err=window.mhcIssuingSync.getLastError&&window.mhcIssuingSync.getLastError();
+    if(!ok&&err&&err.status===403){
+      await window.mhcIssuingSync.pull(true);
+      if(errEl)errEl.textContent="Server rejected unlock (incorrect Admin / QA PIN).";
+      renderRecs();
+      return;
+    }
+  }
   closeUnlockModal();
-  if(editingId===targetId)setFormLocked(false);
+  if(editingId===targetId){
+    editingBaseUpdatedAt=unlockTs;
+    if($("#conflictBanner"))$("#conflictBanner").hidden=true;
+    setFormLocked(false);
+  }
   renderRecs();
   toast("🔓 Report unlocked by Admin/QA. Maaari na itong i-edit at i-submit muli.",3800);
 }
@@ -2725,13 +2779,51 @@ if($("#sigRegList"))$("#sigRegList").addEventListener("click",e=>{
 });
 refreshPersonnelDropdowns();
 if($("#syncBadge"))$("#syncBadge").onclick=()=>{if(window.mhcIssuingSync)window.mhcIssuingSync.pull(false)};
+if($("#conflictReloadBtn"))$("#conflictReloadBtn").onclick=()=>{
+  if(!editingId){if($("#conflictBanner"))$("#conflictBanner").hidden=true;return}
+  const cur=load().find(x=>x.id===editingId);
+  if(!cur){
+    if($("#conflictBanner"))$("#conflictBanner").hidden=true;
+    fresh();
+    renderRecs();
+    toast("Tinanggal na ang record sa Cloud. Nag-open ng bagong form.",3500);
+    return;
+  }
+  apply(cur.data);
+  editingBaseUpdatedAt=Number(cur.updatedAt||cur.ts||0);
+  setFormLocked(isLocked(cur.data),cur);
+  if($("#conflictBanner"))$("#conflictBanner").hidden=true;
+  renderRecs();
+  toast("✓ Na-load ang pinakabagong bersyon mula sa Cloud",3200);
+};
 window.mhcIssuingApplyCloud=()=>{
   renderRecs();
   applyDoc();
   refreshPersonnelDropdowns();
-  if(editingId&&formLocked){
-    const rec=load().find(x=>x.id===editingId);
-    if(rec&&!isLocked(rec.data))setFormLocked(false);
+  if(editingId){
+    const cur=load().find(x=>x.id===editingId);
+    const cb=$("#conflictBanner"),cm=$("#conflictBannerMeta"),ct=$("#conflictBannerTitle");
+    if(!cur){
+      if(cb){
+        const wasHidden=cb.hidden;
+        if(ct)ct.textContent="⚠️ Record Deleted / Reset on Another Device";
+        if(cm)cm.textContent="Tinanggal o ni-reset ng ibang device ang record na ito habang naka-open sa'yo.";
+        cb.hidden=false;
+        if(wasHidden)toast("⚠️ Tinanggal o ni-reset ng ibang device ang record na ito.",4000);
+      }
+    }else if(formLocked&&!isLocked(cur.data)){
+      editingBaseUpdatedAt=Number(cur.updatedAt||cur.ts||0);
+      if(cb)cb.hidden=true;
+      setFormLocked(false);
+    }else if(!formLocked&&editingBaseUpdatedAt>0&&Number(cur.updatedAt||0)>editingBaseUpdatedAt){
+      if(cb){
+        const wasHidden=cb.hidden;
+        if(ct)ct.textContent="⚠️ Concurrent Edit Detected";
+        if(cm)cm.textContent="Na-update ng ibang device ang record na ito habang naka-open sa'yo. I-click ang Reload Latest bago mag-save para hindi ma-overwrite.";
+        cb.hidden=false;
+        if(wasHidden)toast("⚠️ Na-update ng ibang device ang record na ito. I-click ang Reload Latest bago mag-save.",4200);
+      }
+    }
   }
   if(view==="days")renderDays();
   if(view==="prereg"&&typeof renderPreReg==="function")renderPreReg();
@@ -3066,6 +3158,6 @@ if($("#editBackPreRegBtn"))$("#editBackPreRegBtn").onclick=()=>{setView("prereg"
 
 state.rows=Array.from({length:5},()=>({}));renderRows();fresh();resetPreRegForm();renderRecs();updatePreRegNavCount();applyDoc();setView("form");
 </script>
-<script src="cloud-sync.js?v=2"></script>
+<script src="cloud-sync.js?v=4"></script>
 </body>
 </html>

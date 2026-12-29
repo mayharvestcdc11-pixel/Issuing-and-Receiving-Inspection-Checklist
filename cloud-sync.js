@@ -1,10 +1,13 @@
 /**
  * May Harvest Corporation - Issuing & Receiving Inspection Checklist (QAC032-04)
- * Supabase Cloud DB (Realtime) + localStorage Offline Backup
- * Isolated Room: mhc_issuing_receiving_checklist (in public.party_sync)
+ * Cloudflare D1 Cloud Sync + localStorage Offline Backup
+ * Features: adaptive polling, cross-tab storage sync, stale-tab update banner,
+ *           QA PIN header support, photo URL normalization, storage quota guard
  */
 (function () {
   'use strict';
+
+  const APP_VERSION = '2026-12-29.2';
 
   const RECORDS_KEY = 'qac032_04_records';
   const DOC_KEY = 'qac032_04_doc';
@@ -16,20 +19,29 @@
   const PERS_KEY = 'qac032_04_personnel_registry';
   const META_KEY = 'qac032_04_sync_meta';
 
-  const SUPABASE_URL = 'https://zzwouavtmikgcjbgxuxm.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_pdOL4bc_XIcdef9_RFGnsQ_LZsi9SBF';
-  const SUPABASE_ROOM = 'mhc_issuing_receiving_checklist';
-  const SYNC_INTERVAL_MS = 60000;
+  const FALLBACK_API_BASE = 'https://issuing-and-receiving-inspection-checklist.mayharvestcdc11.workers.dev';
+  const ACTIVE_POLL_MS = 15000;
+  const IDLE_POLL_MS = 60000;
+  const IDLE_THRESHOLD_MS = 120000;
   const DEBOUNCE_MS = 450;
 
-  let supabaseClient = null;
   let isSyncing = false;
   let pushTimer = null;
-  let realtimePullTimer = null;
+  let pollTimer = null;
+  let lastActivityAt = Date.now();
+  let lastServerRev = 0;
   let lastServerUpdatedAt = '';
   let lastAutoPushSignature = '';
-  let lastPushCompletedAt = 0;
   let pendingPushAfterSync = false;
+  let lastError = null;
+  let storageFull = false;
+
+  function getApiBase() {
+    if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      return '';
+    }
+    return FALLBACK_API_BASE;
+  }
 
   function sameIsoTimestamp(a, b) {
     if (!a || !b) return false;
@@ -59,47 +71,6 @@
     return typeof window !== 'undefined' && typeof localStorage !== 'undefined';
   }
 
-  function initSupabase() {
-    if (!hasWindow()) return;
-    try {
-      if (window.supabase && window.supabase.createClient) {
-        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-      }
-    } catch (e) {
-      console.warn('[MHC Issuing] Supabase init warning:', e);
-    }
-  }
-
-  function setupRealtimeListener() {
-    if (!supabaseClient || !supabaseClient.channel) return;
-    try {
-      supabaseClient
-        .channel('mhc_issuing_receiving_realtime')
-        .on('postgres_changes', {
-          event: '*',
-          schema: 'public',
-          table: 'party_sync',
-          filter: `room=eq.${SUPABASE_ROOM}`
-        }, (evt) => {
-          const incomingUpdatedAt = evt && evt.new && evt.new.updated_at;
-          if (incomingUpdatedAt && sameIsoTimestamp(incomingUpdatedAt, lastServerUpdatedAt)) {
-            return;
-          }
-          if (!incomingUpdatedAt && Date.now() - lastPushCompletedAt < 2000) {
-            return;
-          }
-          if (realtimePullTimer) clearTimeout(realtimePullTimer);
-          realtimePullTimer = setTimeout(() => {
-            realtimePullTimer = null;
-            pullFromClouds(true, true);
-          }, 300);
-        })
-        .subscribe();
-    } catch (e) {
-      console.warn('[MHC Issuing] Realtime subscribe warning:', e);
-    }
-  }
-
   function readJson(key, fallback) {
     if (!hasWindow()) return fallback;
     try {
@@ -112,11 +83,28 @@
     }
   }
 
+  function isQuotaError(err) {
+    if (!err) return false;
+    return (
+      err.name === 'QuotaExceededError' ||
+      err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      err.code === 22 ||
+      err.code === 1014
+    );
+  }
+
   function writeJson(key, value) {
-    if (!hasWindow()) return;
+    if (!hasWindow()) return true;
     try {
       localStorage.setItem(key, JSON.stringify(value));
-    } catch (_) {}
+      return true;
+    } catch (err) {
+      if (isQuotaError(err)) {
+        storageFull = true;
+        setCloudStatus('offline', 'Browser Storage Full — Backup & Reset needed');
+      }
+      return false;
+    }
   }
 
   function getLocalTimestamp() {
@@ -128,13 +116,67 @@
     writeJson(META_KEY, { lastUpdated: iso });
   }
 
+  function normalizeRecordsForLocal(records) {
+    const apiBase = getApiBase();
+    if (!apiBase || !Array.isArray(records)) return Array.isArray(records) ? records : [];
+    return records.map((r) => {
+      if (r && r.data && typeof r.data.ackPhoto === 'string' && r.data.ackPhoto.startsWith('/api/photos/')) {
+        return {
+          ...r,
+          data: {
+            ...r.data,
+            ackPhoto: apiBase + r.data.ackPhoto
+          }
+        };
+      }
+      return r;
+    });
+  }
+
+  function normalizeRecordsForServer(records) {
+    if (!Array.isArray(records)) return [];
+    const prefix = FALLBACK_API_BASE + '/api/photos/';
+    return records.map((r) => {
+      if (r && r.data && typeof r.data.ackPhoto === 'string' && r.data.ackPhoto.startsWith(prefix)) {
+        return {
+          ...r,
+          data: {
+            ...r.data,
+            ackPhoto: '/api/photos/' + r.data.ackPhoto.slice(prefix.length)
+          }
+        };
+      }
+      return r;
+    });
+  }
+
+  function checkAppVersion(remoteVersion) {
+    if (!remoteVersion || typeof document === 'undefined' || !document.body) return;
+    if (String(remoteVersion) === APP_VERSION) return;
+    let banner = document.getElementById('mhcUpdateBanner');
+    if (banner) return;
+    banner = document.createElement('button');
+    banner.id = 'mhcUpdateBanner';
+    banner.type = 'button';
+    banner.className = 'noprint';
+    banner.style.cssText = 'position:fixed;bottom:48px;right:12px;padding:7px 14px;font-size:12px;font-weight:700;border-radius:99px;border:1px solid #2563eb;background:#eff6ff;color:#1e40af;z-index:9999;box-shadow:0 3px 12px rgba(0,0,0,0.2);font-family:system-ui,-apple-system,sans-serif;cursor:pointer;';
+    banner.textContent = '🔄 May bagong update — Click to Refresh';
+    banner.title = 'Click to reload and get the latest version';
+    banner.addEventListener('click', () => {
+      if (typeof location !== 'undefined') location.reload();
+    });
+    document.body.appendChild(banner);
+  }
+
   function setCloudStatus(state, text) {
     if (typeof document === 'undefined') return;
+    const effectiveState = storageFull ? 'offline' : state;
+    const effectiveText = storageFull ? 'Browser Storage Full — Backup & Reset needed' : text;
     const headerBadge = document.getElementById('syncBadge');
-    const dot = state === 'online' ? '🟢' : state === 'syncing' ? '🔄' : '🟠';
+    const dot = effectiveState === 'online' ? '🟢' : effectiveState === 'syncing' ? '🔄' : '🟠';
     if (headerBadge) {
-      headerBadge.dataset.state = state;
-      headerBadge.textContent = `${dot} ${text}`;
+      headerBadge.dataset.state = effectiveState;
+      headerBadge.textContent = `${dot} ${effectiveText}`;
     }
 
     let floatBadge = document.getElementById('mhcCloudBadge');
@@ -149,21 +191,21 @@
     }
     if (!floatBadge) return;
 
-    if (state === 'online') {
+    if (effectiveState === 'online') {
       floatBadge.style.background = '#ecfdf5';
       floatBadge.style.color = '#065f46';
       floatBadge.style.border = '1px solid #10b981';
-      floatBadge.textContent = '🟢 ' + (text || 'Cloud Live');
-    } else if (state === 'syncing') {
+      floatBadge.textContent = '🟢 ' + (effectiveText || 'Cloud Live');
+    } else if (effectiveState === 'syncing') {
       floatBadge.style.background = '#eff6ff';
       floatBadge.style.color = '#1e40af';
       floatBadge.style.border = '1px solid #60a5fa';
-      floatBadge.textContent = '🔄 ' + (text || 'Syncing...');
+      floatBadge.textContent = '🔄 ' + (effectiveText || 'Syncing...');
     } else {
       floatBadge.style.background = '#fef2f2';
       floatBadge.style.color = '#991b1b';
       floatBadge.style.border = '1px solid #f87171';
-      floatBadge.textContent = '🟠 ' + (text || 'Saved Locally');
+      floatBadge.textContent = '🟠 ' + (effectiveText || 'Saved Locally');
     }
   }
 
@@ -369,7 +411,7 @@
   function buildPayload(nowIso) {
     const loc = readLocalPayload();
     return {
-      records: Array.isArray(loc.records) ? loc.records : [],
+      records: normalizeRecordsForServer(Array.isArray(loc.records) ? loc.records : []),
       doc: loc.doc && typeof loc.doc === 'object' ? loc.doc : null,
       docHist: Array.isArray(loc.docHist) ? loc.docHist : [],
       deletedIds: Array.isArray(loc.deletedIds) ? loc.deletedIds : [],
@@ -381,6 +423,26 @@
     };
   }
 
+  function applyMergedToLocal(merged, updatedAtIso) {
+    storageFull = false;
+    const okRec = writeJson(RECORDS_KEY, normalizeRecordsForLocal(merged.records));
+    if (merged.doc) writeJson(DOC_KEY, merged.doc);
+    writeJson(HIST_KEY, merged.docHist);
+    writeJson(DEL_KEY, merged.deletedIds);
+    if (hasWindow()) {
+      try { localStorage.setItem(RESET_KEY, String(merged.resetAt || 0)); } catch (err) {
+        if (isQuotaError(err)) storageFull = true;
+      }
+    }
+    if (merged.qaPin) writeJson(PIN_KEY, merged.qaPin);
+    writeJson(SIG_KEY, merged.sigRegistry || {});
+    writeJson(PERS_KEY, merged.personnelRegistry || {});
+    if (updatedAtIso && okRec) setLocalTimestamp(updatedAtIso);
+    if (hasWindow() && typeof window.mhcIssuingApplyCloud === 'function') {
+      window.mhcIssuingApplyCloud();
+    }
+  }
+
   function schedulePush() {
     lastAutoPushSignature = '';
     const nowIso = new Date().toISOString();
@@ -389,38 +451,83 @@
     pushTimer = setTimeout(() => pushToClouds(nowIso, false), DEBOUNCE_MS);
   }
 
-  async function pushToClouds(explicitIso, isAutoPush = false) {
+  async function pushToClouds(arg1, isAutoPushArg = false) {
+    let explicitIso;
+    let isAutoPush = isAutoPushArg;
+    let authPinHash = '';
+    if (arg1 && typeof arg1 === 'object') {
+      explicitIso = arg1.explicitIso;
+      isAutoPush = Boolean(arg1.isAutoPush);
+      authPinHash = arg1.authPinHash ? String(arg1.authPinHash) : '';
+    } else {
+      explicitIso = arg1;
+    }
+
     if (!isAutoPush) lastAutoPushSignature = '';
     if (isSyncing) {
       pendingPushAfterSync = true;
       return false;
     }
     isSyncing = true;
+    lastError = null;
     setCloudStatus('syncing', 'Saving to Cloud...');
     const nowIso = explicitIso || new Date().toISOString();
     setLocalTimestamp(nowIso);
     const payload = buildPayload(nowIso);
 
-    let supaOk = false;
-    if (supabaseClient) {
-      try {
-        const { error } = await supabaseClient.from('party_sync').upsert({
-          room: SUPABASE_ROOM,
-          data: payload,
-          updated_at: nowIso
-        });
-        if (!error) {
-          supaOk = true;
-          lastServerUpdatedAt = nowIso;
-          lastPushCompletedAt = Date.now();
+    const headers = { 'Content-Type': 'application/json' };
+    if (authPinHash) headers['X-QA-Pin-Hash'] = authPinHash;
+
+    let syncOk = false;
+    try {
+      const res = await fetch(`${getApiBase()}/api/sync`, {
+        method: 'POST',
+        headers,
+        cache: 'no-store',
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.ok) {
+          syncOk = true;
+          if (json.appVersion) checkAppVersion(json.appVersion);
+          if (typeof json.rev === 'number' && json.rev > 0) lastServerRev = json.rev;
+          if (json.updatedAt) lastServerUpdatedAt = json.updatedAt;
+          if (json.data) {
+            const incoming = {
+              ...json.data,
+              records: normalizeRecordsForLocal(json.data.records)
+            };
+            if (!incoming.lastUpdated && json.updatedAt) {
+              incoming.lastUpdated = json.updatedAt;
+            }
+            const merged = mergePayloads(readLocalPayload(), incoming);
+            if (merged.changedLocal) {
+              applyMergedToLocal(merged, json.updatedAt || incoming.lastUpdated);
+            }
+            lastAutoPushSignature = merged.signature;
+          }
+        } else {
+          lastError = { status: res.status, error: (json && json.error) || 'Sync push rejected' };
+          console.warn('[MHC Issuing] D1 sync push response error:', json);
         }
-        else console.warn('[MHC Issuing] Supabase push error:', error);
-      } catch (e) {
-        console.warn('[MHC Issuing] Supabase push exception:', e);
+      } else {
+        let errText = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson && errJson.error) errText = errJson.error;
+        } catch (_) {}
+        lastError = { status: res.status, error: errText };
+        console.warn('[MHC Issuing] D1 sync push HTTP error:', res.status, errText);
       }
+    } catch (e) {
+      lastError = { status: 0, error: (e && e.message) || 'Network error' };
+      console.warn('[MHC Issuing] D1 sync push exception:', e);
     }
 
-    if (supaOk) {
+    if (syncOk) {
+      setCloudStatus('online', 'Cloud Live');
+    } else if (lastError && lastError.status === 403) {
       setCloudStatus('online', 'Cloud Live');
     } else {
       setCloudStatus('offline', 'Saved Locally');
@@ -430,7 +537,7 @@
       pendingPushAfterSync = false;
       schedulePush();
     }
-    return supaOk;
+    return syncOk;
   }
 
   async function pullFromClouds(silent = true, forceFull = false) {
@@ -444,15 +551,21 @@
     let shouldPushAfter = false;
     let autoPushSig = '';
 
-    if (supabaseClient) {
-      try {
-        if (!forceFull && lastServerUpdatedAt) {
-          const { data: metaRows, error: metaErr } = await supabaseClient
-            .from('party_sync')
-            .select('updated_at')
-            .eq('room', SUPABASE_ROOM)
-            .limit(1);
-          if (!metaErr && metaRows && metaRows.length && sameIsoTimestamp(metaRows[0].updated_at, lastServerUpdatedAt)) {
+    try {
+      if (!forceFull && lastServerRev > 0) {
+        const metaRes = await fetch(`${getApiBase()}/api/sync/meta`, {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (metaRes.ok) {
+          const metaJson = await metaRes.json();
+          if (metaJson && metaJson.appVersion) checkAppVersion(metaJson.appVersion);
+          if (
+            metaJson &&
+            metaJson.ok &&
+            Number(metaJson.rev) === lastServerRev &&
+            sameIsoTimestamp(metaJson.updatedAt, lastServerUpdatedAt)
+          ) {
             setCloudStatus('online', 'Cloud Live');
             isSyncing = false;
             if (pendingPushAfterSync) {
@@ -462,53 +575,55 @@
             return true;
           }
         }
+      }
 
-        const { data: rows, error } = await supabaseClient
-          .from('party_sync')
-          .select('data, updated_at')
-          .eq('room', SUPABASE_ROOM)
-          .limit(1);
-
-        if (!error) {
+      const res = await fetch(`${getApiBase()}/api/sync`, {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.ok) {
           connected = true;
-          if (rows && rows.length) {
-            if (rows[0].updated_at) lastServerUpdatedAt = rows[0].updated_at;
-            if (rows[0].data) {
-              incoming = rows[0].data;
-              if (!incoming.lastUpdated && rows[0].updated_at) {
-                incoming.lastUpdated = rows[0].updated_at;
-              }
+          if (json.appVersion) checkAppVersion(json.appVersion);
+          if (typeof json.rev === 'number' && json.rev > 0) lastServerRev = json.rev;
+          if (json.updatedAt) lastServerUpdatedAt = json.updatedAt;
+          if (json.data) {
+            incoming = {
+              ...json.data,
+              records: normalizeRecordsForLocal(json.data.records)
+            };
+            if (!incoming.lastUpdated && json.updatedAt) {
+              incoming.lastUpdated = json.updatedAt;
             }
           }
         }
-      } catch (e) {
-        console.warn('[MHC Issuing] Supabase pull warning:', e);
+      } else {
+        console.warn('[MHC Issuing] D1 sync pull HTTP error:', res.status);
       }
+    } catch (e) {
+      console.warn('[MHC Issuing] D1 sync pull warning:', e);
     }
 
     if (incoming) {
       const merged = mergePayloads(local, incoming);
       if (merged.changedLocal) {
-        writeJson(RECORDS_KEY, merged.records);
-        if (merged.doc) writeJson(DOC_KEY, merged.doc);
-        writeJson(HIST_KEY, merged.docHist);
-        writeJson(DEL_KEY, merged.deletedIds);
-        if (hasWindow()) {
-          try { localStorage.setItem(RESET_KEY, String(merged.resetAt || 0)); } catch (_) {}
-        }
-        if (merged.qaPin) writeJson(PIN_KEY, merged.qaPin);
-        writeJson(SIG_KEY, merged.sigRegistry || {});
-        writeJson(PERS_KEY, merged.personnelRegistry || {});
-        if (incoming.lastUpdated) setLocalTimestamp(incoming.lastUpdated);
-        if (hasWindow() && typeof window.mhcIssuingApplyCloud === 'function') {
-          window.mhcIssuingApplyCloud();
-        }
+        applyMergedToLocal(merged, incoming.lastUpdated);
       }
       if (merged.needsPush && merged.signature !== lastAutoPushSignature) {
         shouldPushAfter = true;
         autoPushSig = merged.signature;
       }
-    } else if (connected && (local.records.length || local.doc || local.docHist.length || local.resetAt > 0 || local.qaPin || Object.keys(local.sigRegistry || {}).length || Object.keys(local.personnelRegistry || {}).length)) {
+    } else if (
+      connected &&
+      (local.records.length ||
+        local.doc ||
+        local.docHist.length ||
+        local.resetAt > 0 ||
+        local.qaPin ||
+        Object.keys(local.sigRegistry || {}).length ||
+        Object.keys(local.personnelRegistry || {}).length)
+    ) {
       shouldPushAfter = true;
       autoPushSig = '';
     }
@@ -526,24 +641,62 @@
     return connected;
   }
 
+  function recordActivity() {
+    const now = Date.now();
+    if (now - lastActivityAt > 5000) {
+      lastActivityAt = now;
+    }
+  }
+
+  function scheduleNextPoll() {
+    if (pollTimer) clearTimeout(pollTimer);
+    const isIdle = Date.now() - lastActivityAt >= IDLE_THRESHOLD_MS;
+    const delay = isIdle ? IDLE_POLL_MS : ACTIVE_POLL_MS;
+    pollTimer = setTimeout(async () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        await pullFromClouds(true, false);
+      }
+      scheduleNextPoll();
+    }, delay);
+  }
+
   const api = {
+    appVersion: APP_VERSION,
     push: schedulePush,
     pushNow: pushToClouds,
     pull: (silent = false) => pullFromClouds(silent, true),
+    getLastError: () => lastError,
     mergePayloads,
     sameIsoTimestamp
   };
 
   if (typeof window !== 'undefined') {
     window.mhcIssuingSync = api;
-    initSupabase();
-    setupRealtimeListener();
-    setTimeout(() => pullFromClouds(true, true), 300);
-    setInterval(() => {
-      if (!document.hidden) pullFromClouds(true, false);
-    }, SYNC_INTERVAL_MS);
+    ['pointerdown', 'keydown', 'input', 'touchstart'].forEach((evt) => {
+      document.addEventListener(evt, recordActivity, { passive: true });
+    });
+    setTimeout(async () => {
+      await pullFromClouds(true, true);
+      scheduleNextPoll();
+    }, 200);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) pullFromClouds(true, false);
+      if (!document.hidden) {
+        recordActivity();
+        pullFromClouds(true, false);
+        scheduleNextPoll();
+      }
+    });
+    window.addEventListener('focus', () => {
+      recordActivity();
+      pullFromClouds(true, false);
+    });
+    window.addEventListener('online', () => {
+      pullFromClouds(true, false);
+    });
+    window.addEventListener('storage', (e) => {
+      if (e && e.key && e.key.startsWith('qac032_04_') && typeof window.mhcIssuingApplyCloud === 'function') {
+        window.mhcIssuingApplyCloud();
+      }
     });
   }
   if (typeof module !== 'undefined' && module.exports) {
