@@ -441,6 +441,7 @@ body { min-height:100vh; }
 .pers-item-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:auto}
 .tag.pr{background:#fef3c7;color:#92400e;border-color:#f59e0b}
 .tag.og{background:#dbeafe;color:#1d4ed8;border-color:#60a5fa}
+.tag.dr{background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc}
 .nav-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 6px;border-radius:999px;background:#f59e0b;color:#fff;font-size:.72rem;font-weight:700;margin-left:6px;line-height:1}
 .edit-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:10px 14px;margin-bottom:12px;color:#1e3a8a}
 .edit-banner[hidden]{display:none!important}
@@ -647,7 +648,7 @@ body { min-height:100vh; }
   <strong>Result</strong><span class="badge ok" id="badge">No deviations</span><span id="sumTxt" class="note"></span>
 </section>
 <div id="compBox" class="comp-box noprint"></div>
-<div class="submitbar noprint"><button id="saveBtn" type="button">Submit</button></div>
+<div class="submitbar noprint" style="align-items:center;gap:12px;flex-wrap:wrap"><span id="autoDraftStatus" class="note" style="margin-right:auto"></span><button id="saveBtn" type="button">Submit</button></div>
 </div>
 <div class="main" id="viewPreReg" hidden>
   <section class="card" id="preRegFormCard">
@@ -1019,6 +1020,7 @@ const $=s=>document.querySelector(s);
 let state={type:"",yn:{},rows:[],temps:{},checks:{},ackPhoto:"",ackPhotoAt:""};
 let editingId=null;
 let editingBaseUpdatedAt=0;
+let formDirtyByUser=false,autoDraftTimer=null,isApplyingProgrammatically=false;
 
 function ynHTML(name,sym){return `<label class="y"${sym?' title="Conforms"':""}><input type="radio" name="${name}" value="Yes">${sym?"✓":"Yes"}</label><label class="no"${sym?' title="Does not conform"':""}><input type="radio" name="${name}" value="No">${sym?"✗":"No"}</label>`}
 function buildChecklist(id,items,pre){
@@ -1153,6 +1155,8 @@ function collect(){
 }
 function readRows(){state.rows=collect().rows}
 function apply(d){
+  isApplyingProgrammatically=true;
+  try{
   state.type=d.type||"";setType(state.type);
   state.rows=d.rows||[];renderRows();
   document.querySelectorAll("[data-f]").forEach(e=>e.value=(d.f&&d.f[e.id])||(e.id==="std"?"-5":""));
@@ -1175,6 +1179,9 @@ function apply(d){
   setTempReadSign(detectSingleTempSign($("#tempRead").value));
   updateTempReadPreview();
   update();
+  }finally{
+    isApplyingProgrammatically=false;
+  }
 }
 function setType(v){state.type=v;document.querySelectorAll("#type button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$("#type").classList.remove("bad");$("#typeReq").style.display=v?"none":"block";if(typeof updateCompleteness==="function")updateCompleteness()}
 let typeWarned=false;
@@ -1350,7 +1357,7 @@ const hhmm=r=>new Date(tsOf(r)).toLocaleTimeString("en-US",{hour:"numeric",minut
 function fmt12(v){const m=/^(\d{1,2}):(\d{2})/.exec(v||"");if(!m)return v||"";let h=+m[1];const ap=h>=12?"PM":"AM";h=h%12||12;return h+":"+m[2]+" "+ap}
 function syncT12(){document.querySelectorAll('input[type="time"]').forEach(i=>{let sp=i.nextElementSibling;if(!sp||!sp.classList.contains("t12")){sp=document.createElement("small");sp.className="t12";i.after(sp)}sp.textContent=fmt12(i.value)})}
 let view="form",day=ymd(new Date());
-function tags(r){const done=isDone(r.data),lk=isLocked(r.data),st=truckStage(r.data);const badge=done?'<span class="tag d">Dispatched</span>':(st==="prereg"?'<span class="tag pr">Pre-Registered</span>':'<span class="tag og">Ongoing Loading</span>');return `${badge}${lk?'<span class="tag lk">🔒 Locked</span>':""}${r.dev?'<span class="tag x">Deviation</span>':""}`}
+function tags(r){const done=isDone(r.data),lk=isLocked(r.data),st=truckStage(r.data);const badge=done?'<span class="tag d">Dispatched</span>':(st==="prereg"?'<span class="tag pr">Pre-Registered</span>':'<span class="tag og">Ongoing Loading</span>');const dr=(r.data&&r.data.autoDraft&&!done)?'<span class="tag dr">✏️ Live Draft</span>':"";return `${badge}${dr}${lk?'<span class="tag lk">🔒 Locked</span>':""}${r.dev?'<span class="tag x">Deviation</span>':""}`}
 function prodList(d,sep){return (d.rows||[]).filter(p=>p.item||p.pdate).map(p=>esc(p.item||"?")+(p.pdate?" ("+esc(p.pdate)+")":"")).join(sep)}
 function li(r){
   const d=r.data,lk=isLocked(r.data);
@@ -1769,11 +1776,84 @@ mark{background:#fff3a3;color:inherit;-webkit-print-color-adjust:exact;print-col
   }
   saveFile(`audit-report${fileTag(sq)}-${a}${a===b?"":"_to_"+b}.html`,html,"text/html");
 }
+function setAutoDraftStatus(msg){
+  const el=$("#autoDraftStatus");
+  if(el)el.textContent=msg||"";
+}
+function hasMeaningfulDraftContent(d){
+  if(editingId)return true;
+  if(!d||typeof d!=="object")return false;
+  const f=d.f||{};
+  if(["plate","trucker","dest","dr","van","seal","nmis"].some(k=>String(f[k]||"").trim().length>0))return true;
+  if(Array.isArray(d.rows)&&d.rows.some(r=>r&&(String(r.item||"").trim()||String(r.pdate||"").trim()||String(r.until||"").trim())))return true;
+  if(d.yn&&Object.keys(d.yn).some(k=>k!=="std"&&String(d.yn[k]||"").trim().length>0))return true;
+  if(d.sg&&Object.keys(d.sg).some(k=>Boolean(d.sg[k])))return true;
+  if(d.ackPhoto)return true;
+  return false;
+}
+function autoSaveDraft(){
+  if(formLocked||isApplyingProgrammatically||view!=="form")return;
+  const cb=$("#conflictBanner");
+  if(cb&&!cb.hidden)return;
+  const prev=editingId&&load().find(r=>r.id===editingId);
+  if(prev&&isLocked(prev.data))return;
+  const data=collect();
+  if(!hasMeaningfulDraftContent(data))return;
+  data.doc=(prev&&prev.data&&prev.data.doc)||loadDoc();
+  if(prev&&prev.data){
+    if(prev.data.preReg)data.preReg=true;
+    if(prev.data.preRegNote)data.preRegNote=prev.data.preRegNote;
+  }
+  data.autoDraft=true;
+  delete data.locked;
+  delete data.lockedAt;
+  const hasChecklistProg=(data.rows&&data.rows.some(x=>x&&(x.item||x.pdate||x.until)))||Object.keys(data.yn||{}).some(k=>k!=="std"&&data.yn[k]);
+  if(isDone(data))data.stage="dispatched";
+  else if((data.t&&String(data.t.time1||"").trim())||hasChecklistProg||(prev&&prev.data&&prev.data.stage==="ongoing"))data.stage="ongoing";
+  else if(prev&&prev.data&&prev.data.stage==="prereg")data.stage="prereg";
+  else data.stage="ongoing";
+  const dev=$("#badge").classList.contains("ng");
+  let list=load();
+  const draftTs=Date.now();
+  let savedRec=null;
+  if(editingId&&list.some(r=>r.id===editingId)){
+    list=list.map(r=>{
+      if(r.id!==editingId)return r;
+      savedRec={id:r.id,ts:r.ts,updatedAt:draftTs,dev,data};
+      return savedRec;
+    });
+  }else{
+    const newId="r"+draftTs;
+    editingId=newId;
+    savedRec={id:newId,ts:draftTs,updatedAt:draftTs,dev,data};
+    list.unshift(savedRec);
+  }
+  editingBaseUpdatedAt=draftTs;
+  if(store(list)){
+    const tStr=new Date(draftTs).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true});
+    setAutoDraftStatus(`☁️ Live draft synced · ${tStr} (visible on all devices)`);
+    if(typeof updateEditBanner==="function")updateEditBanner(savedRec);
+    renderRecs();
+  }else{
+    setAutoDraftStatus("⚠️ Could not save live draft in this browser");
+  }
+}
+function scheduleAutoDraftSave(){
+  if(formLocked||isApplyingProgrammatically||view!=="form")return;
+  formDirtyByUser=true;
+  setAutoDraftStatus("💾 Auto-saving live draft...");
+  if(autoDraftTimer)clearTimeout(autoDraftTimer);
+  autoDraftTimer=setTimeout(()=>{autoDraftTimer=null;autoSaveDraft()},1800);
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null;autoSaveDraft()}});
+window.addEventListener("pagehide",()=>{if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null;autoSaveDraft()}});
 function save(){
+  if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}
   const prev=editingId&&load().find(r=>r.id===editingId);
   if(formLocked||(prev&&isLocked(prev.data))){toast("🔒 Locked: Hindi na maaaring i-edit ang nakumpletong report.",3500);return}
   if(needType(true))return;
   const data=collect();
+  delete data.autoDraft;
   data.doc=(prev&&prev.data&&prev.data.doc)||loadDoc();
   if(prev&&prev.data){
     if(prev.data.preReg)data.preReg=true;
@@ -1813,10 +1893,10 @@ function save(){
   }else{
     toast("Could not save in this browser");
   }
-  if(ok)fresh();
+  if(ok){formDirtyByUser=false;setAutoDraftStatus("");fresh();}
   renderRecs();
 }
-function fresh(){editingId=null;editingBaseUpdatedAt=0;typeWarned=false;const cb=$("#conflictBanner");if(cb)cb.hidden=true;apply({type:"",rows:Array.from({length:5},()=>({})),f:{date:ymd(new Date())}});setFormLocked(false)}
+function fresh(){if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}formDirtyByUser=false;setAutoDraftStatus("");editingId=null;editingBaseUpdatedAt=0;typeWarned=false;const cb=$("#conflictBanner");if(cb)cb.hidden=true;apply({type:"",rows:Array.from({length:5},()=>({})),f:{date:ymd(new Date())}});setFormLocked(false)}
 
 buildChecklist("#tA",A,"a");buildChecklist("#tB",B,"b");
 document.querySelectorAll('[data-yn="coa"]').forEach(b=>b.innerHTML=ynHTML("coa"));
@@ -1851,6 +1931,7 @@ document.querySelectorAll('[data-yn="coa"] input[value="Yes"]').forEach(inp=>inp
       }
       updateProdTempPreview();
       update();
+      scheduleAutoDraftSave();
     });
   });
   pt.addEventListener("input",e=>{
@@ -1914,6 +1995,7 @@ document.querySelectorAll('[data-yn="coa"] input[value="Yes"]').forEach(inp=>inp
       try{const end=tr.value.length;tr.setSelectionRange(end,end)}catch(_){}
       updateTempReadPreview();
       update();
+      scheduleAutoDraftSave();
     });
   });
   tr.addEventListener("input",e=>{
@@ -1958,16 +2040,16 @@ document.querySelectorAll('[data-yn="calOk"]').forEach(b=>b.innerHTML=ynHTML("ca
 ["odor","pack","label"].forEach(n=>document.querySelectorAll(`[data-yn="${n}"]`).forEach(b=>b.innerHTML=ynHTML(n,true)));
 document.querySelectorAll('[data-yn="sanOk"]').forEach(b=>b.innerHTML=ynHTML("sanOk"));
 
-document.addEventListener("input",e=>{if(e.target.id==="q")return renderRecs();if(e.target.id==="dayPlateSearch")return renderDays();if(e.target.closest("#tP"))readRows();update()});
+document.addEventListener("input",e=>{if(e.target.id==="q")return renderRecs();if(e.target.id==="dayPlateSearch")return renderDays();if(e.target.closest("#tP"))readRows();update();if(e.target.closest("#viewForm"))scheduleAutoDraftSave()});
 if($("#dayPlateAllDates"))$("#dayPlateAllDates").addEventListener("change",renderDays);
-document.addEventListener("change",update);
+document.addEventListener("change",e=>{update();if(e.target.closest("#viewForm"))scheduleAutoDraftSave()});
 document.addEventListener("click",e=>{
   const t=e.target;
-  if(t.closest("#type button")){if(formLocked)return;setType(t.dataset.v)}
+  if(t.closest("#type button")){if(formLocked)return;setType(t.dataset.v);scheduleAutoDraftSave()}
   const nv=t.closest("[data-view]");if(nv)setView(nv.dataset.view);
   if(t.dataset.day){day=t.dataset.day;renderDays()}
-  if(t.dataset.del!==undefined){if(formLocked)return;readRows();state.rows.splice(+t.dataset.del,1);renderRows();update()}
-  if(t.dataset.open){const r=load().find(x=>x.id===t.dataset.open);if(r){editingId=r.id;editingBaseUpdatedAt=Number(r.updatedAt||r.ts||0);if($("#conflictBanner"))$("#conflictBanner").hidden=true;apply(r.data);const lk=isLocked(r.data);setFormLocked(lk,r);setView("form");renderRecs();scrollTo({top:0,behavior:"smooth"});if(lk)toast("🔒 Read-only mode: Hindi na maaaring i-edit ang report na ito.",3500)}}
+  if(t.dataset.del!==undefined){if(formLocked)return;readRows();state.rows.splice(+t.dataset.del,1);renderRows();update();if(t.closest("#viewForm"))scheduleAutoDraftSave()}
+  if(t.dataset.open){const r=load().find(x=>x.id===t.dataset.open);if(r){if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}formDirtyByUser=false;setAutoDraftStatus("");editingId=r.id;editingBaseUpdatedAt=Number(r.updatedAt||r.ts||0);if($("#conflictBanner"))$("#conflictBanner").hidden=true;apply(r.data);const lk=isLocked(r.data);setFormLocked(lk,r);setView("form");renderRecs();scrollTo({top:0,behavior:"smooth"});if(lk)toast("🔒 Read-only mode: Hindi na maaaring i-edit ang report na ito.",3500)}}
   if(t.dataset.pdf){const r=load().find(x=>x.id===t.dataset.pdf);if(r)previewSinglePdf(r)}
   if(t.dataset.rm){const target=load().find(x=>x.id===t.dataset.rm);if(target&&isLocked(target.data)){toast("🔒 Locked: Gamitin ang Admin/QA Reset Records kung kailangan.",3500);return}if(confirm("Delete this record?")){markDeleted(t.dataset.rm);store(load().filter(x=>x.id!==t.dataset.rm));if(editingId===t.dataset.rm){editingId=null;setFormLocked(false)}renderRecs()}}
 });
@@ -2173,6 +2255,9 @@ async function execUnlockReport(){
   }
   closeUnlockModal();
   if(editingId===targetId){
+    if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}
+    formDirtyByUser=false;
+    setAutoDraftStatus("");
     editingBaseUpdatedAt=unlockTs;
     if($("#conflictBanner"))$("#conflictBanner").hidden=true;
     setFormLocked(false);
@@ -2277,7 +2362,7 @@ function initPad(box){
   const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
   cv.addEventListener("pointerdown",e=>{if(formLocked&&box.closest("#viewForm"))return;e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pos(e);c.beginPath();c.arc(last.x,last.y,1.5,0,7);c.fill();o.dirty=true;box.classList.add("has");if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"");if(typeof updateCompleteness==="function")updateCompleteness()});
   cv.addEventListener("pointermove",e=>{if(!drawing)return;e.preventDefault();const p=pos(e);c.beginPath();c.moveTo(last.x,last.y);c.lineTo(p.x,p.y);c.stroke();last=p});
-  const end=()=>{drawing=false};
+  const end=()=>{if(drawing){drawing=false;if(box.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave()}};
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 }
 function clearPad(k){const o=SG[k];if(!o)return;o.c.clearRect(0,0,o.cv.width,o.cv.height);o.dirty=false;o.cv.parentNode.classList.remove("has");if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"");if(typeof updateCompleteness==="function")updateCompleteness()}
@@ -2288,7 +2373,7 @@ function setPad(k,url){
   img.src=url;
 }
 document.querySelectorAll("[data-pad]").forEach(initPad);
-document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>{if(formLocked&&b.closest("#viewForm"))return;clearPad(b.dataset.clr)});
+document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>{if(formLocked&&b.closest("#viewForm"))return;clearPad(b.dataset.clr);if(b.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave()});
 
 const SIGKEY="qac032_04_sig_registry";
 const PERSKEY="qac032_04_personnel_registry";
@@ -2792,6 +2877,9 @@ if($("#conflictReloadBtn"))$("#conflictReloadBtn").onclick=()=>{
     return;
   }
   apply(cur.data);
+  if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}
+  formDirtyByUser=false;
+  setAutoDraftStatus("");
   editingBaseUpdatedAt=Number(cur.updatedAt||cur.ts||0);
   setFormLocked(isLocked(cur.data),cur);
   if($("#conflictBanner"))$("#conflictBanner").hidden=true;
@@ -2818,7 +2906,14 @@ window.mhcIssuingApplyCloud=()=>{
       if(cb)cb.hidden=true;
       setFormLocked(false);
     }else if(!formLocked&&editingBaseUpdatedAt>0&&Number(cur.updatedAt||0)>editingBaseUpdatedAt){
-      if(cb){
+      if(!formDirtyByUser){
+        apply(cur.data);
+        editingBaseUpdatedAt=Number(cur.updatedAt||cur.ts||0);
+        setFormLocked(isLocked(cur.data),cur);
+        if(cb)cb.hidden=true;
+        const tStr=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit",hour12:true});
+        setAutoDraftStatus(`🔄 Live updated from Cloud · ${tStr}`);
+      }else if(cb){
         const wasHidden=cb.hidden;
         if(ct)ct.textContent="⚠️ Concurrent Edit Detected";
         if(cm)cm.textContent="Na-update ng ibang device ang record na ito habang naka-open sa'yo. I-click ang Reload Latest bago mag-save para hindi ma-overwrite.";
@@ -2852,6 +2947,7 @@ function setAckPhoto(dataUrl,isoTs){
   state.ackPhoto=dataUrl||"";
   state.ackPhotoAt=dataUrl?(isoTs||new Date().toISOString()):"";
   renderAckPhoto();
+  if(!isApplyingProgrammatically&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave();
 }
 function compressPhotoSource(source,w,h){
   const maxDim=480;
@@ -3160,6 +3256,6 @@ if($("#editBackPreRegBtn"))$("#editBackPreRegBtn").onclick=()=>{setView("prereg"
 
 state.rows=Array.from({length:5},()=>({}));renderRows();fresh();resetPreRegForm();renderRecs();updatePreRegNavCount();applyDoc();setView("form");
 </script>
-<script src="cloud-sync.js?v=6"></script>
+<script src="cloud-sync.js?v=7"></script>
 </body>
 </html>
