@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2026-12-29.3';
+  const APP_VERSION = '2026-12-29.4';
 
   const RECORDS_KEY = 'qac032_04_records';
   const DOC_KEY = 'qac032_04_doc';
@@ -18,10 +18,11 @@
   const SIG_KEY = 'qac032_04_sig_registry';
   const PERS_KEY = 'qac032_04_personnel_registry';
   const META_KEY = 'qac032_04_sync_meta';
+  const DIRTY_KEY = 'qac032_04_sync_dirty';
 
   const FALLBACK_API_BASE = 'https://issuing-and-receiving-inspection-checklist.mayharvestcdc11.workers.dev';
-  const ACTIVE_POLL_MS = 15000;
-  const IDLE_POLL_MS = 60000;
+  const ACTIVE_POLL_MS = 8000;
+  const IDLE_POLL_MS = 20000;
   const IDLE_THRESHOLD_MS = 120000;
   const DEBOUNCE_MS = 450;
 
@@ -114,6 +115,29 @@
 
   function setLocalTimestamp(iso) {
     writeJson(META_KEY, { lastUpdated: iso });
+  }
+
+  function isDirty() {
+    if (!hasWindow()) return false;
+    try { return localStorage.getItem(DIRTY_KEY) === '1'; } catch (_) { return false; }
+  }
+
+  function setDirty(val) {
+    if (!hasWindow()) return;
+    try {
+      if (val) localStorage.setItem(DIRTY_KEY, '1');
+      else localStorage.removeItem(DIRTY_KEY);
+    } catch (_) {}
+  }
+
+  function getLocalRecordCount() {
+    const arr = readJson(RECORDS_KEY, []);
+    return Array.isArray(arr) ? arr.length : 0;
+  }
+
+  function onlineLabel() {
+    const cnt = getLocalRecordCount();
+    return `Cloud Live (${cnt})`;
   }
 
   function normalizeRecordsForLocal(records) {
@@ -445,6 +469,7 @@
 
   function schedulePush() {
     lastAutoPushSignature = '';
+    setDirty(true);
     const nowIso = new Date().toISOString();
     setLocalTimestamp(nowIso);
     if (pushTimer) clearTimeout(pushTimer);
@@ -455,15 +480,20 @@
     let explicitIso;
     let isAutoPush = isAutoPushArg;
     let authPinHash = '';
+    let qaAction = '';
     if (arg1 && typeof arg1 === 'object') {
       explicitIso = arg1.explicitIso;
       isAutoPush = Boolean(arg1.isAutoPush);
       authPinHash = arg1.authPinHash ? String(arg1.authPinHash) : '';
+      qaAction = arg1.qaAction ? String(arg1.qaAction) : '';
     } else {
       explicitIso = arg1;
     }
 
-    if (!isAutoPush) lastAutoPushSignature = '';
+    if (!isAutoPush) {
+      lastAutoPushSignature = '';
+      setDirty(true);
+    }
     if (isSyncing) {
       pendingPushAfterSync = true;
       return false;
@@ -477,6 +507,7 @@
 
     const headers = { 'Content-Type': 'application/json' };
     if (authPinHash) headers['X-QA-Pin-Hash'] = authPinHash;
+    if (qaAction) headers['X-QA-Action'] = qaAction;
 
     let syncOk = false;
     try {
@@ -490,6 +521,7 @@
         const json = await res.json();
         if (json && json.ok) {
           syncOk = true;
+          setDirty(false);
           if (json.appVersion) checkAppVersion(json.appVersion);
           if (typeof json.rev === 'number' && json.rev > 0) lastServerRev = json.rev;
           if (json.updatedAt) lastServerUpdatedAt = json.updatedAt;
@@ -526,11 +558,16 @@
     }
 
     if (syncOk) {
-      setCloudStatus('online', 'Cloud Live');
+      setCloudStatus('online', onlineLabel());
+    } else if (lastError && lastError.status === 403 && authPinHash) {
+      setDirty(false);
+      setCloudStatus('online', onlineLabel());
     } else if (lastError && lastError.status === 403) {
-      setCloudStatus('online', 'Cloud Live');
+      setDirty(true);
+      setCloudStatus('offline', 'Sync Retry Needed');
     } else {
-      setCloudStatus('offline', 'Saved Locally');
+      setDirty(true);
+      setCloudStatus('offline', 'Pending Sync (Retrying...)');
     }
     isSyncing = false;
     if (pendingPushAfterSync) {
@@ -546,13 +583,14 @@
     if (!silent) setCloudStatus('syncing', 'Syncing...');
 
     const local = readLocalPayload();
+    const dirty = isDirty();
     let connected = false;
     let incoming = null;
     let shouldPushAfter = false;
     let autoPushSig = '';
 
     try {
-      if (!forceFull && lastServerRev > 0) {
+      if (!forceFull && !dirty && lastServerRev > 0) {
         const metaRes = await fetch(`${getApiBase()}/api/sync/meta`, {
           method: 'GET',
           cache: 'no-store'
@@ -566,7 +604,7 @@
             Number(metaJson.rev) === lastServerRev &&
             sameIsoTimestamp(metaJson.updatedAt, lastServerUpdatedAt)
           ) {
-            setCloudStatus('online', 'Cloud Live');
+            setCloudStatus('online', onlineLabel());
             isSyncing = false;
             if (pendingPushAfterSync) {
               pendingPushAfterSync = false;
@@ -609,8 +647,11 @@
       const merged = mergePayloads(local, incoming);
       if (merged.changedLocal) {
         applyMergedToLocal(merged, incoming.lastUpdated);
+        if (!dirty && typeof window !== 'undefined' && typeof window.toast === 'function') {
+          window.toast(`🔄 Cloud updated (${merged.records.length} records)`, 2000);
+        }
       }
-      if (merged.needsPush && merged.signature !== lastAutoPushSignature) {
+      if (dirty || (merged.needsPush && merged.signature !== lastAutoPushSignature)) {
         shouldPushAfter = true;
         autoPushSig = merged.signature;
       }
@@ -628,12 +669,17 @@
       autoPushSig = '';
     }
 
-    setCloudStatus(connected ? 'online' : 'offline', connected ? 'Cloud Live' : 'Saved Locally');
+    setCloudStatus(
+      connected ? (dirty || shouldPushAfter ? 'syncing' : 'online') : 'offline',
+      connected ? (dirty || shouldPushAfter ? 'Syncing...' : onlineLabel()) : 'Saved Locally'
+    );
     isSyncing = false;
 
     if (shouldPushAfter) {
-      if (autoPushSig) lastAutoPushSignature = autoPushSig;
-      await pushToClouds(undefined, true);
+      const pushed = await pushToClouds(undefined, true);
+      if (pushed && autoPushSig) {
+        lastAutoPushSignature = autoPushSig;
+      }
     } else if (pendingPushAfterSync) {
       pendingPushAfterSync = false;
       schedulePush();

@@ -2024,7 +2024,7 @@ if($("#pinSave"))$("#pinSave").onclick=async()=>{
     prevPinRaw=localStorage.getItem(PINKEY);
     localStorage.setItem(PINKEY,JSON.stringify({hash:sha256Hex(nw),updatedAt:Date.now()}));
     if(window.mhcIssuingSync){
-      const ok=await window.mhcIssuingSync.pushNow({authPinHash:sha256Hex(cur)});
+      const ok=await window.mhcIssuingSync.pushNow({authPinHash:sha256Hex(cur),qaAction:"pin"});
       const err=window.mhcIssuingSync.getLastError&&window.mhcIssuingSync.getLastError();
       if(!ok&&err&&err.status===403){
         if(prevPinRaw===null)localStorage.removeItem(PINKEY);else localStorage.setItem(PINKEY,prevPinRaw);
@@ -2101,7 +2101,7 @@ if($("#rstExec"))$("#rstExec").onclick=async()=>{
     if(editingId&&rmSet.has(editingId))editingId=null;
   }
   if(window.mhcIssuingSync){
-    const ok=await window.mhcIssuingSync.pushNow({authPinHash:sha256Hex(pin)});
+    const ok=await window.mhcIssuingSync.pushNow({authPinHash:sha256Hex(pin),qaAction:"reset"});
     const err=window.mhcIssuingSync.getLastError&&window.mhcIssuingSync.getLastError();
     if(!ok&&err&&err.status===403){
       await window.mhcIssuingSync.pull(true);
@@ -2162,7 +2162,7 @@ async function execUnlockReport(){
     return;
   }
   if(window.mhcIssuingSync){
-    const ok=await window.mhcIssuingSync.pushNow({authPinHash:sha256Hex(pin)});
+    const ok=await window.mhcIssuingSync.pushNow({authPinHash:sha256Hex(pin),qaAction:"unlock"});
     const err=window.mhcIssuingSync.getLastError&&window.mhcIssuingSync.getLastError();
     if(!ok&&err&&err.status===403){
       await window.mhcIssuingSync.pull(true);
@@ -3160,6 +3160,6 @@ if($("#editBackPreRegBtn"))$("#editBackPreRegBtn").onclick=()=>{setView("prereg"
 
 state.rows=Array.from({length:5},()=>({}));renderRows();fresh();resetPreRegForm();renderRecs();updatePreRegNavCount();applyDoc();setView("form");
 </script>
-<script src="cloud-sync.js?v=5"></script>
+<script src="cloud-sync.js?v=6"></script>
 </body>
 </html>

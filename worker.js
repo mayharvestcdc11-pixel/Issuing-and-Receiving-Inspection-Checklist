@@ -4,7 +4,7 @@
  * Features: photo offloading, soft-delete archive, server-side QA PIN guard, appVersion
  */
 
-const APP_VERSION = '2026-12-29.3';
+const APP_VERSION = '2026-12-29.4';
 const WORKER_ORIGIN = 'https://issuing-and-receiving-inspection-checklist.mayharvestcdc11.workers.dev';
 const DEFAULT_QA_PIN = 'QA2026';
 const MAX_DELETED_IDS = 2000;
@@ -16,7 +16,7 @@ const DATA_IMAGE_RE = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-QA-Pin-Hash',
+  'Access-Control-Allow-Headers': 'Content-Type, X-QA-Pin-Hash, X-QA-Action',
 };
 
 let cachedDefaultPinHash = null;
@@ -510,13 +510,23 @@ async function handleApiRequest(request, env, url) {
     }
 
     const providedHash = String(request.headers.get('X-QA-Pin-Hash') || incoming._qaAuthHash || '').trim();
+    const qaAction = String(request.headers.get('X-QA-Action') || '').trim();
     delete incoming._qaAuthHash;
 
     const nowIso = new Date().toISOString();
     const nowMs = Date.now();
     const snapshot = await readFullState(env.DB);
+    const serverPinHash = snapshot.state.qaPin && snapshot.state.qaPin.hash ? String(snapshot.state.qaPin.hash) : '';
+    const expectedHash = serverPinHash || (await getDefaultPinHash());
+    const isQaAuthorized = timingSafeEqualHex(providedHash, expectedHash);
 
-    // Offload data:image/... photos into record_photos (statements only run after auth passes)
+    // Explicit QA action from UI (Reset / PIN Change / Unlock) must pass PIN verification strictly
+    if (qaAction && !isQaAuthorized) {
+      console.warn(JSON.stringify({ event: 'qa_action_rejected', path: url.pathname, qaAction }));
+      return jsonResponse({ ok: false, error: 'Admin / QA PIN verification required on server' }, 403);
+    }
+
+    // Offload data:image/... photos into record_photos
     const { records: normalizedIncomingRecords, photoStatements } = await offloadIncomingPhotos(
       incoming.records,
       env.DB,
@@ -527,9 +537,86 @@ async function handleApiRequest(request, env, url) {
       records: normalizedIncomingRecords,
     };
 
-    const merged = mergePayloads(snapshot.state, normalizedIncoming);
+    // Detect if raw request attempts any QA-privileged mutation
+    const rawMerged = mergePayloads(snapshot.state, normalizedIncoming);
+    const rawMergedRecordMap = new Map();
+    for (const r of rawMerged.records) {
+      rawMergedRecordMap.set(String(r.id), r);
+    }
+    const rawRemovedServerRecords = [];
+    for (const [existingId, serverRec] of snapshot.existingRecordObjs.entries()) {
+      if (!rawMergedRecordMap.has(existingId)) {
+        rawRemovedServerRecords.push(serverRec);
+      }
+    }
+    const resetAtIncreased = Number(incoming.resetAt || 0) > Number(snapshot.state.resetAt || 0);
+    const rawMergedPinHash = rawMerged.qaPin && rawMerged.qaPin.hash ? String(rawMerged.qaPin.hash) : '';
+    const qaPinChanged = Boolean(incoming.qaPin && incoming.qaPin.hash && rawMergedPinHash !== serverPinHash);
+    const deletedLockedRecord = rawRemovedServerRecords.some((r) => Boolean(r && r.data && r.data.locked === true));
+    const bulkDelete = rawRemovedServerRecords.length > 1;
+    let unlockedLockedRecord = false;
+    for (const [existingId, serverRec] of snapshot.existingRecordObjs.entries()) {
+      if (serverRec && serverRec.data && serverRec.data.locked === true) {
+        const mergedRec = rawMergedRecordMap.get(existingId);
+        if (mergedRec && (!mergedRec.data || mergedRec.data.locked !== true)) {
+          unlockedLockedRecord = true;
+          break;
+        }
+      }
+    }
+    const attemptedPrivileged =
+      resetAtIncreased || qaPinChanged || deletedLockedRecord || bulkDelete || unlockedLockedRecord;
 
-    // Check QA-privileged mutations
+    // If not QA-authorized, sanitize privileged fields so stale client state NEVER blocks normal saves
+    let effectiveIncoming = normalizedIncoming;
+    if (!isQaAuthorized && attemptedPrivileged) {
+      const sanitizedResetAt = Math.min(Number(incoming.resetAt || 0), Number(snapshot.state.resetAt || 0));
+      const sanitizedQaPin = snapshot.state.qaPin;
+      const sanitizedRecords = normalizedIncomingRecords.map((r) => {
+        if (!r || !r.id) return r;
+        const serverRec = snapshot.existingRecordObjs.get(String(r.id));
+        if (serverRec && serverRec.data && serverRec.data.locked === true && (!r.data || r.data.locked !== true)) {
+          return serverRec;
+        }
+        return r;
+      });
+      const protectedDelIds = new Set();
+      if (bulkDelete) {
+        for (const rem of rawRemovedServerRecords) {
+          if (rem && rem.id) protectedDelIds.add(String(rem.id));
+        }
+      }
+      for (const rem of rawRemovedServerRecords) {
+        if (rem && rem.id && rem.data && rem.data.locked === true) {
+          protectedDelIds.add(String(rem.id));
+        }
+      }
+      const sanitizedDeletedIds = (Array.isArray(incoming.deletedIds) ? incoming.deletedIds : [])
+        .map(String)
+        .filter((id) => !protectedDelIds.has(id));
+
+      effectiveIncoming = {
+        ...normalizedIncoming,
+        resetAt: sanitizedResetAt,
+        qaPin: sanitizedQaPin,
+        records: sanitizedRecords,
+        deletedIds: sanitizedDeletedIds,
+      };
+      console.warn(JSON.stringify({
+        event: 'qa_privileged_sanitized',
+        path: url.pathname,
+        resetAtIncreased,
+        qaPinChanged,
+        deletedLockedRecord,
+        bulkDelete,
+        unlockedLockedRecord,
+      }));
+    }
+
+    const merged = isQaAuthorized || !attemptedPrivileged
+      ? rawMerged
+      : mergePayloads(snapshot.state, effectiveIncoming);
+
     const mergedRecordMap = new Map();
     for (const r of merged.records) {
       mergedRecordMap.set(String(r.id), r);
@@ -538,42 +625,6 @@ async function handleApiRequest(request, env, url) {
     for (const [existingId, serverRec] of snapshot.existingRecordObjs.entries()) {
       if (!mergedRecordMap.has(existingId)) {
         removedServerRecords.push(serverRec);
-      }
-    }
-
-    const resetAtIncreased = Number(incoming.resetAt || 0) > Number(snapshot.state.resetAt || 0);
-    const serverPinHash = snapshot.state.qaPin && snapshot.state.qaPin.hash ? String(snapshot.state.qaPin.hash) : '';
-    const mergedPinHash = merged.qaPin && merged.qaPin.hash ? String(merged.qaPin.hash) : '';
-    const qaPinChanged = Boolean(incoming.qaPin && incoming.qaPin.hash && mergedPinHash !== serverPinHash);
-    const deletedLockedRecord = removedServerRecords.some((r) => Boolean(r && r.data && r.data.locked === true));
-    const bulkDelete = removedServerRecords.length > 1;
-    let unlockedLockedRecord = false;
-    for (const [existingId, serverRec] of snapshot.existingRecordObjs.entries()) {
-      if (serverRec && serverRec.data && serverRec.data.locked === true) {
-        const mergedRec = mergedRecordMap.get(existingId);
-        if (mergedRec && (!mergedRec.data || mergedRec.data.locked !== true)) {
-          unlockedLockedRecord = true;
-          break;
-        }
-      }
-    }
-
-    const requiresQaAuth =
-      resetAtIncreased || qaPinChanged || deletedLockedRecord || bulkDelete || unlockedLockedRecord;
-
-    if (requiresQaAuth) {
-      const expectedHash = serverPinHash || (await getDefaultPinHash());
-      if (!timingSafeEqualHex(providedHash, expectedHash)) {
-        console.warn(JSON.stringify({
-          event: 'qa_auth_rejected',
-          path: url.pathname,
-          resetAtIncreased,
-          qaPinChanged,
-          deletedLockedRecord,
-          bulkDelete,
-          unlockedLockedRecord,
-        }));
-        return jsonResponse({ ok: false, error: 'Admin / QA PIN verification required on server' }, 403);
       }
     }
 
@@ -701,6 +752,18 @@ async function handleApiRequest(request, env, url) {
 
     const allStatements = [...photoStatements, ...statements];
     const didWrite = allStatements.length > 0;
+    if (!isQaAuthorized && attemptedPrivileged && !didWrite) {
+      console.warn(JSON.stringify({
+        event: 'qa_auth_rejected',
+        path: url.pathname,
+        resetAtIncreased,
+        qaPinChanged,
+        deletedLockedRecord,
+        bulkDelete,
+        unlockedLockedRecord,
+      }));
+      return jsonResponse({ ok: false, error: 'Admin / QA PIN verification required on server' }, 403);
+    }
     let nextRev = snapshot.syncVersion.rev;
     let nextUpdatedAt = snapshot.syncVersion.updatedAt;
 
