@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-    const APP_VERSION = '2026-12-30.5';
+    const APP_VERSION = '2026-12-30.6';
 
   const RECORDS_KEY = 'qac032_04_records';
   const DOC_KEY = 'qac032_04_doc';
@@ -266,8 +266,9 @@
   }
 
   function isRecordDispatched(r) {
-    const t = r && r.data && r.data.t;
-    return Boolean(t && (t.time2 || t.time3 || t.read2 || t.read3));
+    const d = r && r.data;
+    const t = d && d.t;
+    return Boolean((d && d.stage === 'dispatched') || (t && (t.time2 || t.time3 || t.read2 || t.read3)));
   }
 
   function mergeRecordSignatures(winner, loser) {

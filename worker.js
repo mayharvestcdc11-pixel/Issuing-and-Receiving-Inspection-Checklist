@@ -4,7 +4,7 @@
  * Features: photo offloading, soft-delete archive, server-side QA PIN guard, appVersion
  */
 
-const APP_VERSION = '2026-12-30.5';
+const APP_VERSION = '2026-12-30.6';
 const WORKER_ORIGIN = 'https://issuing-and-receiving-inspection-checklist.mayharvestcdc11.workers.dev';
 const DEFAULT_QA_PIN = 'QA2026';
 const MAX_DELETED_IDS = 2000;
@@ -77,8 +77,9 @@ function stableStringify(val) {
 }
 
 function isRecordDispatched(r) {
-  const t = r && r.data && r.data.t;
-  return Boolean(t && (t.time2 || t.time3 || t.read2 || t.read3));
+  const d = r && r.data;
+  const t = d && d.t;
+  return Boolean((d && d.stage === 'dispatched') || (t && (t.time2 || t.time3 || t.read2 || t.read3)));
 }
 
 function mergeRecordSignatures(winner, loser) {
