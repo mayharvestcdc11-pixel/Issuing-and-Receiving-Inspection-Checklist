@@ -351,6 +351,7 @@ body { min-height:100vh; }
 .pdf-form-root *{box-sizing:border-box;color:#111827}
 .pdf-form-root table{width:100%;min-width:0!important;border-collapse:collapse;background:#fff}
 .pdf-form-root td,.pdf-form-root th{border:1px solid #858d96;padding:2.5px 5px;vertical-align:middle;font-size:9px;color:#111827}
+.pdf-form-root th{text-align:center}
 .pdf-form-root .rec{margin:0;width:100%;background:#fff}
 .pdf-form-root .hd td{padding:0}
 .pdf-form-root .hd .lg{width:22%;text-align:center;padding:5px 6px;font-size:12px}
@@ -371,7 +372,7 @@ body { min-height:100vh; }
 .pdf-form-root .ck th{background:#fff;font-size:9.5px;font-weight:700;color:#111827}
 .pdf-form-root .ck th.l{text-align:left;font-size:10px}
 .pdf-form-root .ck th.n,.pdf-form-root .ck td.n{width:26px;text-align:center}
-.pdf-form-root .ck td.c,.pdf-form-root .ck th.yn{text-align:center;width:36px}
+.pdf-form-root .ck td.c,.pdf-form-root .ck th.yn{display:table-cell;gap:0;text-align:center;width:36px}
 .pdf-form-root .ck td.c.big{font-size:12px}
 .pdf-form-root .ck tr.sec-b th{border-top:1px solid #6b7280}
 .pdf-form-root .pg-brk{page-break-before:always;break-before:page;height:0;margin:0;padding:0}
@@ -3256,6 +3257,6 @@ if($("#editBackPreRegBtn"))$("#editBackPreRegBtn").onclick=()=>{setView("prereg"
 
 state.rows=Array.from({length:5},()=>({}));renderRows();fresh();resetPreRegForm();renderRecs();updatePreRegNavCount();applyDoc();setView("form");
 </script>
-<script src="cloud-sync.js?v=8"></script>
+<script src="cloud-sync.js?v=9"></script>
 </body>
 </html>
