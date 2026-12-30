@@ -113,6 +113,23 @@ tr.bad td{background:var(--failbg)}
 .sigpad .box.has .hint{display:none}
 .sigpad .box::after{content:"";position:absolute;left:10px;right:10px;bottom:44px;border-bottom:1px dashed #b8c4c7;pointer-events:none}
 .sigpad button{margin-top:4px;padding:2px 10px;font-size:.8rem}
+.sigpad-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.sigpad-actions button{margin-top:0;padding:3px 10px;font-size:.8rem}
+.cam-box.sig-zoom-box{width:min(960px,100%);max-width:960px;max-height:95dvh;display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.sig-zoom-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sig-zoom-agree{font-size:.8rem;line-height:1.35;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+.sig-zoom-agree[hidden]{display:none!important}
+.sig-zoom-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.sig-zoom-pad{position:relative;width:100%;aspect-ratio:2/1;max-height:min(62dvh,460px);max-width:calc(min(62dvh,460px) * 2);background:#fff;border:2px solid var(--accent);border-radius:8px;box-shadow:inset 0 1px 4px rgba(0,0,0,.06);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.sig-zoom-pad canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.sig-zoom-pad .hint{position:absolute;left:14px;top:10px;font-size:.85rem;color:#8a9a9f;pointer-events:none}
+.sig-zoom-pad.has .hint{display:none}
+.sig-zoom-pad::after{content:"";position:absolute;left:16px;right:16px;bottom:14.7%;border-bottom:1.5px dashed #b8c4c7;pointer-events:none}
+.sig-zoom-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-top:4px}
+#sigZoomSave{padding:9px 20px;font-weight:700;font-size:.95rem}
+.sig-zoom-rotate-hint{display:none;text-align:center;font-size:.76rem;margin:0}
+@media (max-width:640px) and (orientation:portrait){.sig-zoom-rotate-hint{display:block}}
+@media (max-height:500px){.cam-box.sig-zoom-box{padding:10px 12px;gap:6px}.sig-zoom-agree{display:none!important}.sig-zoom-pad{max-height:calc(100dvh - 130px);max-width:calc((100dvh - 130px) * 2)}}
 
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#ecfdf5;color:#065f46;border:1.5px solid #10b981;box-shadow:0 6px 18px rgba(0,0,0,.12);font-weight:600;padding:8px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
@@ -291,7 +308,7 @@ body { min-height:100vh; }
 .lock-banner[hidden]{display:none!important}
 #viewForm.is-locked input:disabled,#viewForm.is-locked select:disabled,#viewForm.is-locked textarea:disabled{opacity:1;color:var(--ink);cursor:not-allowed}
 #viewForm.is-locked .sigpad .box,#viewForm.is-locked .yn label,#viewForm.is-locked .seg button{pointer-events:none;cursor:not-allowed}
-#viewForm.is-locked [data-del],#viewForm.is-locked #addRow,#viewForm.is-locked [data-clr],#viewForm.is-locked #btnAckCam,#viewForm.is-locked #btnAckUpload,#viewForm.is-locked #btnAckClear,#viewForm.is-locked .submitbar,#viewForm.is-locked #compBox{display:none!important}
+#viewForm.is-locked [data-del],#viewForm.is-locked #addRow,#viewForm.is-locked [data-clr],#viewForm.is-locked [data-zoom],#viewForm.is-locked #btnAckCam,#viewForm.is-locked #btnAckUpload,#viewForm.is-locked #btnAckClear,#viewForm.is-locked .submitbar,#viewForm.is-locked #compBox{display:none!important}
 .comp-box{margin-bottom:12px;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:.86rem;line-height:1.4}
 .comp-box[hidden]{display:none!important}
 .comp-box.ok{border-color:var(--pass);background:var(--passbg);color:var(--pass);font-weight:600}
@@ -623,9 +640,9 @@ body { min-height:100vh; }
 <section class="card">
   <p>I, <input id="agree" data-f style="width:min(100%,280px);display:inline-block" aria-label="Name"> hereby agree that all the products we received are in good order and condition. May Harvest Corporation is not liable for any spoilage, damage and discrepancy after leaving the company premises.</p>
   <div class="sig">
-    <div><label for="inspSel">Inspected by</label><select id="inspSel" aria-label="Inspected by"><option value="">Select personnel</option><option>SENITA, ANNABEL</option><option>VIGO, ALICA</option><option>PASCUAL, JONALYN</option><option>NALOG, HANIESA</option><option>BANTILING, JENNY ROSE</option><option>FIGUEROA, GRACE</option><option>TABIOS, MARIEL</option><option>ANAPI, MARK PAUL</option><option>CRUZ, DEANN CHRISTIAN</option><option>PARCELA, SUNDER</option><option>AURELIO, IRISH</option><option>NANQUILADA, ROSE</option><option>DELA CRUZ, ISHIKAWA YUKI</option><option>SERRANO, CLYDE AXL</option><option>STA.CRUZ, GERELLA NICA</option><option>ALVEZ, SHARMAIGNE</option><option value="__OTHER__">Others (specify)</option></select><input id="insp" data-f placeholder="Specify inspector name" hidden style="margin-top:6px"><div class="sigpad"><div class="box" data-pad="insp"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="insp">Clear signature</button><div class="sig-auto-note noprint" id="inspSigNote" hidden></div></div><p>Production line inspector (sign over printed name)</p></div>
-    <div><label for="chkSel">Checked by</label><select id="chkSel" aria-label="Checked by"><option value="">Select personnel</option><option>Leoncio Aranilla Jr.</option><option>Jaime Palad</option><option>Ervin Cloud</option><option value="__OTHER__">Other please specify</option></select><input id="chk" data-f placeholder="Please specify name" hidden style="margin-top:6px"><div class="sigpad"><div class="box" data-pad="chk"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="chk">Clear signature</button><div class="sig-auto-note noprint" id="chkSigNote" hidden></div></div><p>Authorized warehouse personnel (sign over printed name)</p></div>
-    <div><label for="ack">Acknowledged by</label><input id="ack" data-f><div class="sigpad"><div class="box" data-pad="ack"><canvas aria-label="Signature"></canvas><span class="hint">Sign here</span></div><button type="button" class="ghost noprint" data-clr="ack">Clear signature</button></div><p>Truck crew / driver (sign over printed name)</p></div>
+    <div><label for="inspSel">Inspected by</label><select id="inspSel" aria-label="Inspected by"><option value="">Select personnel</option><option>SENITA, ANNABEL</option><option>VIGO, ALICA</option><option>PASCUAL, JONALYN</option><option>NALOG, HANIESA</option><option>BANTILING, JENNY ROSE</option><option>FIGUEROA, GRACE</option><option>TABIOS, MARIEL</option><option>ANAPI, MARK PAUL</option><option>CRUZ, DEANN CHRISTIAN</option><option>PARCELA, SUNDER</option><option>AURELIO, IRISH</option><option>NANQUILADA, ROSE</option><option>DELA CRUZ, ISHIKAWA YUKI</option><option>SERRANO, CLYDE AXL</option><option>STA.CRUZ, GERELLA NICA</option><option>ALVEZ, SHARMAIGNE</option><option value="__OTHER__">Others (specify)</option></select><input id="insp" data-f placeholder="Specify inspector name" hidden style="margin-top:6px"><div class="sigpad"><div class="box" data-pad="insp"><canvas aria-label="Signature"></canvas><span class="hint">Sign here · Double-tap to enlarge</span></div><div class="sigpad-actions noprint"><button type="button" class="ghost" data-zoom="insp">&#10530; Enlarge</button><button type="button" class="ghost" data-clr="insp">Clear signature</button></div><div class="sig-auto-note noprint" id="inspSigNote" hidden></div></div><p>Production line inspector (sign over printed name)</p></div>
+    <div><label for="chkSel">Checked by</label><select id="chkSel" aria-label="Checked by"><option value="">Select personnel</option><option>Leoncio Aranilla Jr.</option><option>Jaime Palad</option><option>Ervin Cloud</option><option value="__OTHER__">Other please specify</option></select><input id="chk" data-f placeholder="Please specify name" hidden style="margin-top:6px"><div class="sigpad"><div class="box" data-pad="chk"><canvas aria-label="Signature"></canvas><span class="hint">Sign here · Double-tap to enlarge</span></div><div class="sigpad-actions noprint"><button type="button" class="ghost" data-zoom="chk">&#10530; Enlarge</button><button type="button" class="ghost" data-clr="chk">Clear signature</button></div><div class="sig-auto-note noprint" id="chkSigNote" hidden></div></div><p>Authorized warehouse personnel (sign over printed name)</p></div>
+    <div><label for="ack">Acknowledged by</label><input id="ack" data-f><div class="sigpad"><div class="box" data-pad="ack"><canvas aria-label="Signature"></canvas><span class="hint">Sign here · Double-tap to enlarge</span></div><div class="sigpad-actions noprint"><button type="button" class="ghost" data-zoom="ack">&#10530; Enlarge</button><button type="button" class="ghost" data-clr="ack">Clear signature</button></div></div><p>Truck crew / driver (sign over printed name)</p></div>
   </div>
   <div class="ack-photo-wrap">
     <strong>Trucker Acknowledgement Photo</strong> <span class="note">(Optional &mdash; picturan ang trucker habang ina-acknowledge ang karga)</span>
@@ -800,8 +817,9 @@ body { min-height:100vh; }
     <div class="sig-reg-pad" style="margin-top:12px">
       <label>Signature <span class="reqs">*</span></label>
       <div class="sigpad" style="margin-top:4px">
-        <div class="box" data-pad="reg"><canvas aria-label="Register signature"></canvas><span class="hint">Sign here</span></div>
+        <div class="box" data-pad="reg"><canvas aria-label="Register signature"></canvas><span class="hint">Sign here · Double-tap to enlarge</span></div>
         <div class="actions noprint" style="margin-top:8px">
+          <button type="button" class="ghost" data-zoom="reg">&#10530; Enlarge</button>
           <button type="button" class="ghost" data-clr="reg">Clear</button>
           <button type="button" class="ghost" id="sigRegUploadBtn">Upload signature image</button>
           <input type="file" id="sigRegFile" accept="image/*" hidden>
@@ -949,6 +967,35 @@ body { min-height:100vh; }
     <div class="actions" style="margin-top:12px;justify-content:flex-end">
       <button type="button" class="ghost" id="unlockCancel">Cancel</button>
       <button type="button" id="unlockExec">Unlock Report</button>
+    </div>
+  </div>
+</div>
+<div id="sigZoomModal" class="cam-modal noprint" style="z-index:10046" role="dialog" aria-modal="true" aria-labelledby="sigZoomTitle" hidden>
+  <div class="cam-box sig-zoom-box">
+    <div class="sig-zoom-head">
+      <div>
+        <strong id="sigZoomTitle" style="font-size:1.05rem">Enlarged Signature</strong>
+        <div class="note" id="sigZoomSub"></div>
+      </div>
+      <button type="button" class="ghost" id="sigZoomCloseX" style="padding:4px 10px" aria-label="Close">&#10006;</button>
+    </div>
+    <div id="sigZoomAgree" class="sig-zoom-agree" hidden></div>
+    <div class="sig-zoom-stage">
+      <div class="sig-zoom-pad" id="sigZoomPad">
+        <canvas id="sigZoomCanvas" aria-label="Enlarged signature pad"></canvas>
+        <span class="hint">Sign here with your finger, stylus, or mouse</span>
+      </div>
+    </div>
+    <p class="sig-zoom-rotate-hint note">Tip: I-rotate ang phone nang pahalang (landscape) para mas malaki ang pirmahan.</p>
+    <div class="sig-zoom-foot">
+      <div class="actions">
+        <button type="button" class="ghost" id="sigZoomUndo" disabled>&#8630; Undo</button>
+        <button type="button" class="ghost" id="sigZoomClear">Clear</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="ghost" id="sigZoomCancel">Cancel</button>
+        <button type="button" id="sigZoomSave">&#10003; Save signature</button>
+      </div>
     </div>
   </div>
 </div>
@@ -2359,12 +2406,65 @@ function initPad(box){
   cv.width=600;cv.height=300;
   const c=cv.getContext("2d");c.lineWidth=3;c.lineCap="round";c.lineJoin="round";c.strokeStyle="#111";
   const o={cv,c,dirty:false};SG[k]=o;
-  let drawing=false,last=null;
+  let drawing=false,last=null,lastTap=null,tapSaveTimer=null;
+  let downTime=0,startX=0,startY=0,maxDist=0,preSnap=null,preDirty=false,preHas=false,preNote="";
   const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
-  cv.addEventListener("pointerdown",e=>{if(formLocked&&box.closest("#viewForm"))return;e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pos(e);c.beginPath();c.arc(last.x,last.y,1.5,0,7);c.fill();o.dirty=true;box.classList.add("has");if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"");if(typeof updateCompleteness==="function")updateCompleteness()});
-  cv.addEventListener("pointermove",e=>{if(!drawing)return;e.preventDefault();const p=pos(e);c.beginPath();c.moveTo(last.x,last.y);c.lineTo(p.x,p.y);c.stroke();last=p});
-  const end=()=>{if(drawing){drawing=false;if(box.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave()}};
-  cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
+  cv.addEventListener("pointerdown",e=>{
+    if(formLocked&&box.closest("#viewForm"))return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    e.preventDefault();
+    try{cv.setPointerCapture(e.pointerId)}catch(err){}
+    preSnap=c.getImageData(0,0,cv.width,cv.height);
+    preDirty=o.dirty;
+    preHas=box.classList.contains("has");
+    preNote=(k==="insp"||k==="chk")?(($("#"+k+"SigNote")||{}).textContent||""):"";
+    downTime=Date.now();startX=e.clientX;startY=e.clientY;maxDist=0;
+    drawing=true;last=pos(e);
+    c.beginPath();c.arc(last.x,last.y,1.5,0,7);c.fill();
+    o.dirty=true;box.classList.add("has");
+    if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"");
+    if(typeof updateCompleteness==="function")updateCompleteness();
+  });
+  cv.addEventListener("pointermove",e=>{
+    if(!drawing)return;
+    e.preventDefault();
+    maxDist=Math.max(maxDist,Math.hypot(e.clientX-startX,e.clientY-startY));
+    const p=pos(e);c.beginPath();c.moveTo(last.x,last.y);c.lineTo(p.x,p.y);c.stroke();last=p;
+  });
+  const end=e=>{
+    if(!drawing)return;
+    drawing=false;
+    const now=Date.now();
+    const isQuickTap=maxDist<=14&&(now-downTime)<=320;
+    if(isQuickTap&&lastTap&&(now-lastTap.time)<=400&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=48){
+      if(tapSaveTimer){clearTimeout(tapSaveTimer);tapSaveTimer=null}
+      c.putImageData(lastTap.snap,0,0);
+      o.dirty=lastTap.wasDirty;
+      box.classList.toggle("has",lastTap.wasHas);
+      if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,lastTap.prevNote);
+      if(typeof updateCompleteness==="function")updateCompleteness();
+      lastTap=null;
+      openSigZoom(k);
+      return;
+    }
+    if(isQuickTap){
+      if(tapSaveTimer){clearTimeout(tapSaveTimer);tapSaveTimer=null}
+      const tapObj={time:now,x:e.clientX,y:e.clientY,snap:preSnap,wasDirty:preDirty,wasHas:preHas,prevNote:preNote};
+      lastTap=tapObj;
+      tapSaveTimer=setTimeout(()=>{
+        if(lastTap===tapObj){
+          lastTap=null;tapSaveTimer=null;
+          if(box.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave();
+        }
+      },420);
+      return;
+    }
+    if(tapSaveTimer){clearTimeout(tapSaveTimer);tapSaveTimer=null}
+    lastTap=null;
+    if(box.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave();
+  };
+  cv.addEventListener("pointerup",end);
+  cv.addEventListener("pointercancel",()=>{drawing=false;if(tapSaveTimer){clearTimeout(tapSaveTimer);tapSaveTimer=null}lastTap=null});
 }
 function clearPad(k){const o=SG[k];if(!o)return;o.c.clearRect(0,0,o.cv.width,o.cv.height);o.dirty=false;o.cv.parentNode.classList.remove("has");if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"");if(typeof updateCompleteness==="function")updateCompleteness()}
 function setPad(k,url){
@@ -2375,6 +2475,153 @@ function setPad(k,url){
 }
 document.querySelectorAll("[data-pad]").forEach(initPad);
 document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>{if(formLocked&&b.closest("#viewForm"))return;clearPad(b.dataset.clr);if(b.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave()});
+
+/* ---- enlarged signature modal ---- */
+let sigZoomKey=null,sigZoomHasInk=false,sigZoomDrawing=false,sigZoomHistory=[],sigZoomPrevOverflow="";
+const zModal=$("#sigZoomModal"),zPad=$("#sigZoomPad"),zCv=$("#sigZoomCanvas");
+const zCtx=zCv?zCv.getContext("2d"):null;
+if(zCv&&zCtx){
+  zCv.width=1200;zCv.height=600;
+  zCtx.lineWidth=6;zCtx.lineCap="round";zCtx.lineJoin="round";zCtx.strokeStyle="#111";zCtx.fillStyle="#111";
+}
+function syncSigZoomUI(){
+  if(zPad)zPad.classList.toggle("has",sigZoomHasInk);
+  const u=$("#sigZoomUndo");if(u)u.disabled=sigZoomHistory.length===0;
+}
+function pushSigZoomHistory(){
+  if(!zCtx||!zCv)return;
+  sigZoomHistory.push({img:zCtx.getImageData(0,0,zCv.width,zCv.height),hasInk:sigZoomHasInk});
+  if(sigZoomHistory.length>25)sigZoomHistory.shift();
+  syncSigZoomUI();
+}
+function getSigZoomMeta(k){
+  const v=id=>(($(id)||{}).value||"").trim();
+  if(k==="insp"){
+    const nm=v("#insp");
+    return{title:"Inspected by — Signature",sub:nm?`${nm} · Production line inspector`:"Production line inspector",agree:""};
+  }
+  if(k==="chk"){
+    const nm=v("#chk");
+    return{title:"Checked by — Signature",sub:nm?`${nm} · Authorized warehouse personnel`:"Authorized warehouse personnel",agree:""};
+  }
+  if(k==="ack"){
+    const nm=v("#ack")||v("#agree");
+    const signer=nm||"___________";
+    return{
+      title:"Acknowledged by — Trucker Signature",
+      sub:nm?`${nm} · Truck crew / driver`:"Truck crew / driver",
+      agree:`I, ${signer}, hereby agree that all the products we received are in good order and condition. May Harvest Corporation is not liable for any spoilage, damage and discrepancy after leaving the company premises.`
+    };
+  }
+  const sel=v("#sigRegSel");
+  const nm=sel==="__NEW__"?v("#sigRegCustom"):sel;
+  return{title:"Register Signature",sub:nm||"Signature registry",agree:""};
+}
+function openSigZoom(k){
+  const o=SG[k];if(!o||!zModal||!zCv||!zCtx)return;
+  const box=o.cv.parentNode;
+  if(formLocked&&box&&box.closest("#viewForm"))return;
+  sigZoomKey=k;sigZoomDrawing=false;sigZoomHistory=[];
+  const meta=getSigZoomMeta(k);
+  const t=$("#sigZoomTitle"),s=$("#sigZoomSub"),ag=$("#sigZoomAgree");
+  if(t)t.textContent=meta.title;
+  if(s)s.textContent=meta.sub;
+  if(ag){ag.textContent=meta.agree||"";ag.hidden=!meta.agree;}
+  zCtx.clearRect(0,0,zCv.width,zCv.height);
+  zCtx.lineWidth=6;zCtx.lineCap="round";zCtx.lineJoin="round";zCtx.strokeStyle="#111";zCtx.fillStyle="#111";
+  if(o.dirty){
+    zCtx.imageSmoothingEnabled=true;zCtx.imageSmoothingQuality="high";
+    zCtx.drawImage(o.cv,0,0,zCv.width,zCv.height);
+    sigZoomHasInk=true;
+  }else{
+    sigZoomHasInk=false;
+  }
+  syncSigZoomUI();
+  sigZoomPrevOverflow=document.body.style.overflow||"";
+  document.body.style.overflow="hidden";
+  zModal.hidden=false;
+}
+function closeSigZoom(){
+  if(!zModal)return;
+  sigZoomDrawing=false;
+  sigZoomKey=null;
+  sigZoomHistory=[];
+  zModal.hidden=true;
+  document.body.style.overflow=sigZoomPrevOverflow;
+}
+function saveSigZoom(){
+  if(!sigZoomKey||!zCv)return;
+  const k=sigZoomKey,o=SG[k];if(!o){closeSigZoom();return}
+  const box=o.cv.parentNode;
+  if(formLocked&&box&&box.closest("#viewForm")){closeSigZoom();return}
+  if(sigZoomHasInk){
+    o.c.clearRect(0,0,o.cv.width,o.cv.height);
+    o.c.imageSmoothingEnabled=true;
+    o.c.imageSmoothingQuality="high";
+    o.c.drawImage(zCv,0,0,o.cv.width,o.cv.height);
+    o.dirty=true;
+    if(box)box.classList.add("has");
+    if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"");
+    if(typeof updateCompleteness==="function")updateCompleteness();
+  }else{
+    clearPad(k);
+  }
+  if(box&&box.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave();
+  const savedInk=sigZoomHasInk;
+  closeSigZoom();
+  toast(savedInk?"Signature saved":"Signature cleared");
+}
+if(zCv&&zCtx){
+  let zLast=null,zMid=null;
+  const zPos=e=>{const r=zCv.getBoundingClientRect();return{x:(e.clientX-r.left)*zCv.width/r.width,y:(e.clientY-r.top)*zCv.height/r.height}};
+  zCv.addEventListener("pointerdown",e=>{
+    if(!sigZoomKey)return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    e.preventDefault();
+    try{zCv.setPointerCapture(e.pointerId)}catch(err){}
+    pushSigZoomHistory();
+    sigZoomDrawing=true;
+    const p=zPos(e);zLast=p;zMid=p;
+    zCtx.beginPath();zCtx.arc(p.x,p.y,3,0,Math.PI*2);zCtx.fill();
+    sigZoomHasInk=true;
+    syncSigZoomUI();
+  });
+  zCv.addEventListener("pointermove",e=>{
+    if(!sigZoomDrawing)return;
+    e.preventDefault();
+    const p=zPos(e);
+    const mid={x:(zLast.x+p.x)/2,y:(zLast.y+p.y)/2};
+    zCtx.beginPath();zCtx.moveTo(zMid.x,zMid.y);zCtx.quadraticCurveTo(zLast.x,zLast.y,mid.x,mid.y);zCtx.stroke();
+    zLast=p;zMid=mid;
+  });
+  const zEnd=()=>{
+    if(!sigZoomDrawing)return;
+    if(zMid&&zLast){zCtx.beginPath();zCtx.moveTo(zMid.x,zMid.y);zCtx.lineTo(zLast.x,zLast.y);zCtx.stroke();}
+    sigZoomDrawing=false;zLast=null;zMid=null;
+  };
+  zCv.addEventListener("pointerup",zEnd);
+  zCv.addEventListener("pointercancel",zEnd);
+}
+document.querySelectorAll("[data-zoom]").forEach(b=>b.onclick=()=>{if(formLocked&&b.closest("#viewForm"))return;openSigZoom(b.dataset.zoom)});
+if($("#sigZoomSave"))$("#sigZoomSave").onclick=saveSigZoom;
+if($("#sigZoomCancel"))$("#sigZoomCancel").onclick=closeSigZoom;
+if($("#sigZoomCloseX"))$("#sigZoomCloseX").onclick=closeSigZoom;
+if($("#sigZoomClear"))$("#sigZoomClear").onclick=()=>{
+  if(!zCtx||!zCv||!sigZoomHasInk)return;
+  pushSigZoomHistory();
+  zCtx.clearRect(0,0,zCv.width,zCv.height);
+  sigZoomHasInk=false;
+  syncSigZoomUI();
+};
+if($("#sigZoomUndo"))$("#sigZoomUndo").onclick=()=>{
+  if(!zCtx||!zCv||!sigZoomHistory.length)return;
+  const prev=sigZoomHistory.pop();
+  zCtx.putImageData(prev.img,0,0);
+  sigZoomHasInk=prev.hasInk;
+  syncSigZoomUI();
+};
+if(zModal)zModal.addEventListener("click",e=>{if(e.target===zModal&&!sigZoomDrawing)closeSigZoom()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sigZoomKey)closeSigZoom()});
 
 const SIGKEY="qac032_04_sig_registry";
 const PERSKEY="qac032_04_personnel_registry";
@@ -2907,7 +3154,7 @@ window.mhcIssuingApplyCloud=()=>{
       if(cb)cb.hidden=true;
       setFormLocked(false);
     }else if(!formLocked&&editingBaseUpdatedAt>0&&Number(cur.updatedAt||0)>editingBaseUpdatedAt){
-      if(!formDirtyByUser){
+      if(!formDirtyByUser&&!sigZoomKey){
         apply(cur.data);
         editingBaseUpdatedAt=Number(cur.updatedAt||cur.ts||0);
         setFormLocked(isLocked(cur.data),cur);
@@ -3257,6 +3504,6 @@ if($("#editBackPreRegBtn"))$("#editBackPreRegBtn").onclick=()=>{setView("prereg"
 
 state.rows=Array.from({length:5},()=>({}));renderRows();fresh();resetPreRegForm();renderRecs();updatePreRegNavCount();applyDoc();setView("form");
 </script>
-<script src="cloud-sync.js?v=9"></script>
+<script src="cloud-sync.js?v=10"></script>
 </body>
 </html>
