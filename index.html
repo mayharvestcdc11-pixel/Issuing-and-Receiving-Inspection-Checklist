@@ -1270,7 +1270,7 @@ function missingRequiredFields(d){
   return m;
 }
 const isComplete=d=>Boolean(d&&missingRequiredFields(d).length===0);
-const isLocked=d=>Boolean(d&&d.locked!==false&&isComplete(d));
+const isLocked=d=>Boolean(d&&!d.autoDraft&&d.locked!==false&&isComplete(d));
 function collectDraftForCheck(){
   const d={type:state.type,f:{},yn:{},rows:[],t:{},sg:{}};
   FORM_SIG_KEYS.forEach(k=>{d.sg[k]=Boolean(typeof SG!=="undefined"&&SG[k]&&SG[k].dirty)});
@@ -1805,7 +1805,7 @@ function autoSaveDraft(){
     if(prev.data.preRegNote)data.preRegNote=prev.data.preRegNote;
   }
   data.autoDraft=true;
-  delete data.locked;
+  data.locked=false;
   delete data.lockedAt;
   const hasChecklistProg=(data.rows&&data.rows.some(x=>x&&(x.item||x.pdate||x.until)))||Object.keys(data.yn||{}).some(k=>k!=="std"&&data.yn[k]);
   if(isDone(data))data.stage="dispatched";
@@ -1874,7 +1874,7 @@ function save(){
     data.lockedAt=Date.now();
     delete data.unlockedAt;
   }else{
-    delete data.locked;
+    data.locked=false;
     delete data.lockedAt;
   }
   const cb=$("#conflictBanner");
@@ -3256,6 +3256,6 @@ if($("#editBackPreRegBtn"))$("#editBackPreRegBtn").onclick=()=>{setView("prereg"
 
 state.rows=Array.from({length:5},()=>({}));renderRows();fresh();resetPreRegForm();renderRecs();updatePreRegNavCount();applyDoc();setView("form");
 </script>
-<script src="cloud-sync.js?v=7"></script>
+<script src="cloud-sync.js?v=8"></script>
 </body>
 </html>
