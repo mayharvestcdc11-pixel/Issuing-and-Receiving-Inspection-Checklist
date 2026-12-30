@@ -4,7 +4,7 @@
  * Features: photo offloading, soft-delete archive, server-side QA PIN guard, appVersion
  */
 
-const APP_VERSION = '2026-12-30.3';
+const APP_VERSION = '2026-12-30.5';
 const WORKER_ORIGIN = 'https://issuing-and-receiving-inspection-checklist.mayharvestcdc11.workers.dev';
 const DEFAULT_QA_PIN = 'QA2026';
 const MAX_DELETED_IDS = 2000;
@@ -79,6 +79,43 @@ function stableStringify(val) {
 function isRecordDispatched(r) {
   const t = r && r.data && r.data.t;
   return Boolean(t && (t.time2 || t.time3 || t.read2 || t.read3));
+}
+
+function mergeRecordSignatures(winner, loser) {
+  if (!winner || typeof winner !== 'object' || !loser || typeof loser !== 'object') return winner;
+  const wData = winner.data && typeof winner.data === 'object' ? winner.data : null;
+  const lData = loser.data && typeof loser.data === 'object' ? loser.data : null;
+  if (!wData || !lData) return winner;
+  const loserTime = Number(loser.updatedAt || loser.ts || 0);
+  const wSg = wData.sg && typeof wData.sg === 'object' ? wData.sg : {};
+  const lSg = lData.sg && typeof lData.sg === 'object' ? lData.sg : {};
+  const wCleared = wData.sgClearedAt && typeof wData.sgClearedAt === 'object' ? wData.sgClearedAt : {};
+  let nextSg = null;
+  let nextCleared = null;
+  for (const k of ['insp', 'chk', 'ack']) {
+    if (!wSg[k] && lSg[k] && Number(wCleared[k] || 0) < loserTime) {
+      if (!nextSg) nextSg = { ...wSg };
+      nextSg[k] = lSg[k];
+      if (wCleared[k]) {
+        if (!nextCleared) nextCleared = { ...wCleared };
+        delete nextCleared[k];
+      }
+    }
+  }
+  const restorePhoto = !wData.ackPhoto && Boolean(lData.ackPhoto) && Number(wData.ackPhotoClearedAt || 0) < loserTime;
+  if (!nextSg && !restorePhoto) return winner;
+  const nextData = { ...wData };
+  if (nextSg) nextData.sg = nextSg;
+  if (nextCleared) {
+    if (Object.keys(nextCleared).length) nextData.sgClearedAt = nextCleared;
+    else delete nextData.sgClearedAt;
+  }
+  if (restorePhoto) {
+    nextData.ackPhoto = lData.ackPhoto;
+    if (lData.ackPhotoAt) nextData.ackPhotoAt = lData.ackPhotoAt;
+    delete nextData.ackPhotoClearedAt;
+  }
+  return { ...winner, data: nextData };
 }
 
 function normSigs(obj) {
@@ -173,9 +210,13 @@ export function mergePayloads(localRaw, incomingRaw) {
     const curTime = Number(cur.updatedAt || cur.ts || 0);
     const nextTime = Number(r.updatedAt || r.ts || 0);
     if (nextTime > curTime) {
-      recordMap.set(id, r);
-    } else if (nextTime === curTime && !isRecordDispatched(cur) && isRecordDispatched(r)) {
-      recordMap.set(id, r);
+      recordMap.set(id, mergeRecordSignatures(r, cur));
+    } else if (curTime > nextTime) {
+      recordMap.set(id, mergeRecordSignatures(cur, r));
+    } else if (!isRecordDispatched(cur) && isRecordDispatched(r)) {
+      recordMap.set(id, mergeRecordSignatures(r, cur));
+    } else {
+      recordMap.set(id, mergeRecordSignatures(cur, r));
     }
   };
 

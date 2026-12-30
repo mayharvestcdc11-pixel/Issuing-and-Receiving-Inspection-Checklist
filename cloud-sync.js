@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '2026-12-30.3';
+    const APP_VERSION = '2026-12-30.5';
 
   const RECORDS_KEY = 'qac032_04_records';
   const DOC_KEY = 'qac032_04_doc';
@@ -27,7 +27,39 @@
   const DEBOUNCE_MS = 450;
 
   let isSyncing = false;
+  let syncDonePromise = null;
+  let resolveSyncDone = null;
   let pushTimer = null;
+
+  function markSyncStart() {
+    isSyncing = true;
+    if (!syncDonePromise) {
+      syncDonePromise = new Promise((res) => { resolveSyncDone = res; });
+    }
+  }
+
+  function markSyncEnd() {
+    isSyncing = false;
+    if (resolveSyncDone) {
+      const r = resolveSyncDone;
+      syncDonePromise = null;
+      resolveSyncDone = null;
+      r();
+    }
+  }
+
+  async function waitForSyncIdle(maxWaitMs = 12000) {
+    const deadline = Date.now() + maxWaitMs;
+    while (isSyncing && Date.now() < deadline) {
+      const p = syncDonePromise;
+      if (!p) break;
+      await Promise.race([
+        p,
+        new Promise((res) => setTimeout(res, Math.max(50, deadline - Date.now())))
+      ]);
+    }
+    return !isSyncing;
+  }
   let pollTimer = null;
   let lastActivityAt = Date.now();
   let lastServerRev = 0;
@@ -238,6 +270,43 @@
     return Boolean(t && (t.time2 || t.time3 || t.read2 || t.read3));
   }
 
+  function mergeRecordSignatures(winner, loser) {
+    if (!winner || typeof winner !== 'object' || !loser || typeof loser !== 'object') return winner;
+    const wData = winner.data && typeof winner.data === 'object' ? winner.data : null;
+    const lData = loser.data && typeof loser.data === 'object' ? loser.data : null;
+    if (!wData || !lData) return winner;
+    const loserTime = Number(loser.updatedAt || loser.ts || 0);
+    const wSg = wData.sg && typeof wData.sg === 'object' ? wData.sg : {};
+    const lSg = lData.sg && typeof lData.sg === 'object' ? lData.sg : {};
+    const wCleared = wData.sgClearedAt && typeof wData.sgClearedAt === 'object' ? wData.sgClearedAt : {};
+    let nextSg = null;
+    let nextCleared = null;
+    for (const k of ['insp', 'chk', 'ack']) {
+      if (!wSg[k] && lSg[k] && Number(wCleared[k] || 0) < loserTime) {
+        if (!nextSg) nextSg = { ...wSg };
+        nextSg[k] = lSg[k];
+        if (wCleared[k]) {
+          if (!nextCleared) nextCleared = { ...wCleared };
+          delete nextCleared[k];
+        }
+      }
+    }
+    const restorePhoto = !wData.ackPhoto && Boolean(lData.ackPhoto) && Number(wData.ackPhotoClearedAt || 0) < loserTime;
+    if (!nextSg && !restorePhoto) return winner;
+    const nextData = { ...wData };
+    if (nextSg) nextData.sg = nextSg;
+    if (nextCleared) {
+      if (Object.keys(nextCleared).length) nextData.sgClearedAt = nextCleared;
+      else delete nextData.sgClearedAt;
+    }
+    if (restorePhoto) {
+      nextData.ackPhoto = lData.ackPhoto;
+      if (lData.ackPhotoAt) nextData.ackPhotoAt = lData.ackPhotoAt;
+      delete nextData.ackPhotoClearedAt;
+    }
+    return { ...winner, data: nextData };
+  }
+
   function mergePayloads(localRaw, incomingRaw) {
     const local = localRaw && typeof localRaw === 'object' ? localRaw : {};
     const incoming = incomingRaw && typeof incomingRaw === 'object' ? incomingRaw : {};
@@ -271,9 +340,13 @@
       const curTime = Number(cur.updatedAt || cur.ts || 0);
       const nextTime = Number(r.updatedAt || r.ts || 0);
       if (nextTime > curTime) {
-        recordMap.set(id, r);
-      } else if (nextTime === curTime && !isRecordDispatched(cur) && isRecordDispatched(r)) {
-        recordMap.set(id, r);
+        recordMap.set(id, mergeRecordSignatures(r, cur));
+      } else if (curTime > nextTime) {
+        recordMap.set(id, mergeRecordSignatures(cur, r));
+      } else if (!isRecordDispatched(cur) && isRecordDispatched(r)) {
+        recordMap.set(id, mergeRecordSignatures(r, cur));
+      } else {
+        recordMap.set(id, mergeRecordSignatures(cur, r));
       }
     };
 
@@ -432,10 +505,13 @@
     };
   }
 
-  function buildPayload(nowIso) {
+  function buildPayload(nowIso, overrideRecords = null) {
     const loc = readLocalPayload();
+    const sourceRecords = Array.isArray(overrideRecords)
+      ? overrideRecords
+      : (Array.isArray(loc.records) ? loc.records : []);
     return {
-      records: normalizeRecordsForServer(Array.isArray(loc.records) ? loc.records : []),
+      records: normalizeRecordsForServer(sourceRecords),
       doc: loc.doc && typeof loc.doc === 'object' ? loc.doc : null,
       docHist: Array.isArray(loc.docHist) ? loc.docHist : [],
       deletedIds: Array.isArray(loc.deletedIds) ? loc.deletedIds : [],
@@ -448,19 +524,21 @@
   }
 
   function applyMergedToLocal(merged, updatedAtIso) {
-    storageFull = false;
+    let anyQuotaFail = false;
     const okRec = writeJson(RECORDS_KEY, normalizeRecordsForLocal(merged.records));
-    if (merged.doc) writeJson(DOC_KEY, merged.doc);
-    writeJson(HIST_KEY, merged.docHist);
-    writeJson(DEL_KEY, merged.deletedIds);
+    if (!okRec) anyQuotaFail = true;
+    if (merged.doc && !writeJson(DOC_KEY, merged.doc)) anyQuotaFail = true;
+    if (!writeJson(HIST_KEY, merged.docHist)) anyQuotaFail = true;
+    if (!writeJson(DEL_KEY, merged.deletedIds)) anyQuotaFail = true;
     if (hasWindow()) {
       try { localStorage.setItem(RESET_KEY, String(merged.resetAt || 0)); } catch (err) {
-        if (isQuotaError(err)) storageFull = true;
+        if (isQuotaError(err)) anyQuotaFail = true;
       }
     }
-    if (merged.qaPin) writeJson(PIN_KEY, merged.qaPin);
-    writeJson(SIG_KEY, merged.sigRegistry || {});
-    writeJson(PERS_KEY, merged.personnelRegistry || {});
+    if (merged.qaPin && !writeJson(PIN_KEY, merged.qaPin)) anyQuotaFail = true;
+    if (!writeJson(SIG_KEY, merged.sigRegistry || {})) anyQuotaFail = true;
+    if (!writeJson(PERS_KEY, merged.personnelRegistry || {})) anyQuotaFail = true;
+    storageFull = anyQuotaFail;
     if (updatedAtIso && okRec) setLocalTimestamp(updatedAtIso);
     if (hasWindow() && typeof window.mhcIssuingApplyCloud === 'function') {
       window.mhcIssuingApplyCloud();
@@ -473,7 +551,7 @@
     const nowIso = new Date().toISOString();
     setLocalTimestamp(nowIso);
     if (pushTimer) clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => pushToClouds(nowIso, false), DEBOUNCE_MS);
+    pushTimer = setTimeout(() => { pushTimer = null; pushToClouds(nowIso, false); }, DEBOUNCE_MS);
   }
 
   async function pushToClouds(arg1, isAutoPushArg = false) {
@@ -481,29 +559,37 @@
     let isAutoPush = isAutoPushArg;
     let authPinHash = '';
     let qaAction = '';
+    let waitIfBusy = false;
+    let overrideRecords = null;
     if (arg1 && typeof arg1 === 'object') {
       explicitIso = arg1.explicitIso;
       isAutoPush = Boolean(arg1.isAutoPush);
       authPinHash = arg1.authPinHash ? String(arg1.authPinHash) : '';
       qaAction = arg1.qaAction ? String(arg1.qaAction) : '';
+      waitIfBusy = Boolean(arg1.waitIfBusy);
+      overrideRecords = Array.isArray(arg1.overrideRecords) ? arg1.overrideRecords : null;
     } else {
       explicitIso = arg1;
     }
 
     if (!isAutoPush) {
+      if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
       lastAutoPushSignature = '';
       setDirty(true);
+    }
+    if (isSyncing && waitIfBusy) {
+      await waitForSyncIdle(12000);
     }
     if (isSyncing) {
       pendingPushAfterSync = true;
       return false;
     }
-    isSyncing = true;
+    markSyncStart();
     lastError = null;
     setCloudStatus('syncing', 'Saving to Cloud...');
     const nowIso = explicitIso || new Date().toISOString();
     setLocalTimestamp(nowIso);
-    const payload = buildPayload(nowIso);
+    const payload = buildPayload(nowIso, overrideRecords);
 
     const headers = { 'Content-Type': 'application/json' };
     if (authPinHash) headers['X-QA-Pin-Hash'] = authPinHash;
@@ -569,7 +655,7 @@
       setDirty(true);
       setCloudStatus('offline', 'Pending Sync (Retrying...)');
     }
-    isSyncing = false;
+    markSyncEnd();
     if (pendingPushAfterSync) {
       pendingPushAfterSync = false;
       schedulePush();
@@ -579,7 +665,7 @@
 
   async function pullFromClouds(silent = true, forceFull = false) {
     if (isSyncing) return false;
-    isSyncing = true;
+    markSyncStart();
     if (!silent) setCloudStatus('syncing', 'Syncing...');
 
     const local = readLocalPayload();
@@ -605,7 +691,7 @@
             sameIsoTimestamp(metaJson.updatedAt, lastServerUpdatedAt)
           ) {
             setCloudStatus('online', onlineLabel());
-            isSyncing = false;
+            markSyncEnd();
             if (pendingPushAfterSync) {
               pendingPushAfterSync = false;
               schedulePush();
@@ -673,7 +759,7 @@
       connected ? (dirty || shouldPushAfter ? 'syncing' : 'online') : 'offline',
       connected ? (dirty || shouldPushAfter ? 'Syncing...' : onlineLabel()) : 'Saved Locally'
     );
-    isSyncing = false;
+    markSyncEnd();
 
     if (shouldPushAfter) {
       const pushed = await pushToClouds(undefined, true);

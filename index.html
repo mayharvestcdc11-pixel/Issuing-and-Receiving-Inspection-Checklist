@@ -131,7 +131,7 @@ tr.bad td{background:var(--failbg)}
 @media (max-width:640px) and (orientation:portrait){.sig-zoom-rotate-hint{display:block}}
 @media (max-height:500px){.cam-box.sig-zoom-box{padding:10px 12px;gap:6px}.sig-zoom-agree{display:none!important}.sig-zoom-pad{max-height:calc(100dvh - 130px);max-width:calc((100dvh - 130px) * 2)}}
 
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#ecfdf5;color:#065f46;border:1.5px solid #10b981;box-shadow:0 6px 18px rgba(0,0,0,.12);font-weight:600;padding:8px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#ecfdf5;color:#065f46;border:1.5px solid #10b981;box-shadow:0 6px 18px rgba(0,0,0,.12);font-weight:600;padding:8px 16px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10060}
 #toast.show{opacity:1}
 @media print{.layout{display:block}body{background:#fff;color:#000}.noprint{display:none!important}.card{border-color:#999;break-inside:avoid}input,select,textarea{border:0;border-bottom:1px solid #999;background:none;color:#000}.wrap{max-width:none;padding:0;display:block}}
 #rRes{list-style:none;margin:6px 0 0;padding:0}#rRes li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}#rRes .pn{font-weight:600}#rRes mark{background:#fff3a3;color:#000;padding:0 2px;border-radius:2px}
@@ -524,6 +524,7 @@ body { min-height:100vh; }
   <div class="actions">
     <button type="button" class="ghost" id="lockUnlockBtn">🔓 Unlock (Admin/QA PIN)</button>
     <button type="button" class="ghost" id="lockPdfBtn">Preview PDF</button>
+    <button type="button" class="ghost" id="lockDaysBtn">Daily records</button>
     <button type="button" id="lockNewBtn">New form</button>
   </div>
 </div>
@@ -970,6 +971,19 @@ body { min-height:100vh; }
     </div>
   </div>
 </div>
+<div id="appConfirmModal" class="cam-modal noprint" style="z-index:10047" role="dialog" aria-modal="true" aria-labelledby="appConfTitle" hidden>
+  <div class="cam-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong id="appConfTitle" style="font-size:1.05rem">Confirm</strong>
+      <button type="button" class="ghost" id="appConfCloseX" style="padding:4px 10px" aria-label="Close">&#10006;</button>
+    </div>
+    <p id="appConfMsg" class="note" style="margin:0 0 14px;color:var(--ink);font-size:.93rem;line-height:1.45;white-space:pre-line"></p>
+    <div class="actions" style="justify-content:flex-end">
+      <button type="button" class="ghost" id="appConfCancel">Cancel</button>
+      <button type="button" id="appConfOk">Confirm</button>
+    </div>
+  </div>
+</div>
 <div id="sigZoomModal" class="cam-modal noprint" style="z-index:10046" role="dialog" aria-modal="true" aria-labelledby="sigZoomTitle" hidden>
   <div class="cam-box sig-zoom-box">
     <div class="sig-zoom-head">
@@ -1065,10 +1079,10 @@ function prevDoc(){
   $("#docPrev").textContent=`Preview: Doc. Code ${$("#dCode").value.trim()} · Rev. No. ${$("#dRev").value.trim()} · Rev. Date ${fmtUp($("#dRevDate").value)} · Eff. Date ${fmtUp($("#dEffDate").value)}`;
 }
 const $=s=>document.querySelector(s);
-let state={type:"",yn:{},rows:[],temps:{},checks:{},ackPhoto:"",ackPhotoAt:""};
+let state={type:"",yn:{},rows:[],temps:{},checks:{},ackPhoto:"",ackPhotoAt:"",ackPhotoClearedByUser:false};
 let editingId=null;
 let editingBaseUpdatedAt=0;
-let formDirtyByUser=false,autoDraftTimer=null,isApplyingProgrammatically=false;
+let formDirtyByUser=false,autoDraftTimer=null,isApplyingProgrammatically=false,isSigningPad=false;
 
 function ynHTML(name,sym){return `<label class="y"${sym?' title="Conforms"':""}><input type="radio" name="${name}" value="Yes">${sym?"✓":"Yes"}</label><label class="no"${sym?' title="Does not conform"':""}><input type="radio" name="${name}" value="No">${sym?"✗":"No"}</label>`}
 function buildChecklist(id,items,pre){
@@ -1190,7 +1204,7 @@ function updateTempReadPreview(){
 const FORM_SIG_KEYS=["insp","chk","ack"];
 function collect(){
   const d={type:state.type,f:{},yn:{},rm:{},ac:{},rows:[],t:{},sg:{},ackPhoto:state.ackPhoto||"",ackPhotoAt:state.ackPhotoAt||""};
-  FORM_SIG_KEYS.forEach(k=>{if(SG[k]&&SG[k].dirty)d.sg[k]=SG[k].cv.toDataURL("image/png")});
+  FORM_SIG_KEYS.forEach(k=>{if(SG[k]&&SG[k].dirty)d.sg[k]=SG[k].canvasReady?SG[k].cv.toDataURL("image/png"):(SG[k].dataUrl||SG[k].cv.toDataURL("image/png"))});
   document.querySelectorAll("[data-f]").forEach(e=>d.f[e.id]=e.value);
   if(d.f.prodTemp)d.f.prodTemp=cleanProdTempRaw(d.f.prodTemp);
   if(d.f.tempRead)d.f.tempRead=cleanSingleTempRaw(d.f.tempRead);
@@ -1219,6 +1233,7 @@ function apply(d){
   if(typeof setSigAutoNote==="function"){setSigAutoNote("insp","");setSigAutoNote("chk","");}
   state.ackPhoto=d.ackPhoto||"";
   state.ackPhotoAt=d.ackPhotoAt||"";
+  state.ackPhotoClearedByUser=false;
   if(typeof renderAckPhoto==="function")renderAckPhoto();
   syncInspUI();
   syncChkUI();
@@ -1242,10 +1257,11 @@ function needType(scroll){
 }
 
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){return []}}
-function store(list){try{localStorage.setItem(KEY,JSON.stringify(list));if(window.mhcIssuingSync)window.mhcIssuingSync.push();return true}catch(e){return false}}
+function store(list,immediate=false){try{localStorage.setItem(KEY,JSON.stringify(list));if(window.mhcIssuingSync){if(immediate&&typeof window.mhcIssuingSync.pushNow==="function")window.mhcIssuingSync.pushNow();else window.mhcIssuingSync.push()}return true}catch(e){return false}}
 let toastT;function toast(m,ms){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),ms||2200)}
 const ymd=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const isDone=d=>!!(d&&d.t&&(d.t.time2||d.t.time3||d.t.read2||d.t.read3));
+const isDispatchedToday=(r,today)=>Boolean(r&&isDone(r.data)&&(dkey(r)===today||ymd(new Date(Number(r.updatedAt||r.ts||0)))===today));
 function truckStage(d){
   if(isDone(d))return "dispatched";
   if((d&&d.stage==="ongoing")||(d&&d.t&&String(d.t.time1||"").trim()))return "ongoing";
@@ -1377,6 +1393,11 @@ function setFormLocked(locked,rec=null){
     pdfBtn.hidden=!(formLocked&&rec);
     pdfBtn.onclick=()=>rec&&previewSinglePdf(rec);
   }
+  const daysBtn=$("#lockDaysBtn");
+  if(daysBtn){
+    daysBtn.disabled=false;
+    daysBtn.onclick=()=>{if(rec)day=dkey(rec);setView("days");scrollTo({top:0,behavior:"smooth"})};
+  }
   const newBtn=$("#lockNewBtn");
   if(newBtn){
     newBtn.disabled=false;
@@ -1417,7 +1438,7 @@ function renderRecs(){
   const hit=r=>!q||String(r.data.f.plate||"").toLowerCase().includes(q);
   const byNew=(a,b)=>tsOf(b)-tsOf(a);
   const P=all.filter(r=>!isDone(r.data)&&hit(r)).sort(byNew);
-  const D=all.filter(r=>isDone(r.data)&&dkey(r)===today&&hit(r)).sort(byNew);
+  const D=all.filter(r=>isDispatchedToday(r,today)&&hit(r)).sort(byNew);
   $("#cPend").textContent=P.length;$("#cDone").textContent=D.length;
   $("#recsP").innerHTML=P.length?P.map(li).join(""):'<li class="empty">No pending trucks.</li>';
   $("#recsD").innerHTML=D.length?D.map(li).join(""):'<li class="empty">Nothing dispatched yet today.</li>';
@@ -1835,9 +1856,37 @@ function hasMeaningfulDraftContent(d){
   if(["plate","trucker","dest","dr","van","seal","nmis"].some(k=>String(f[k]||"").trim().length>0))return true;
   if(Array.isArray(d.rows)&&d.rows.some(r=>r&&(String(r.item||"").trim()||String(r.pdate||"").trim()||String(r.until||"").trim())))return true;
   if(d.yn&&Object.keys(d.yn).some(k=>k!=="std"&&String(d.yn[k]||"").trim().length>0))return true;
-  if(d.sg&&Object.keys(d.sg).some(k=>Boolean(d.sg[k])))return true;
   if(d.ackPhoto)return true;
   return false;
+}
+function preserveExistingMedia(data,prevData,nowTs){
+  if(!data||typeof data!=="object")return data;
+  if(!data.sg||typeof data.sg!=="object")data.sg={};
+  const cleared=(prevData&&prevData.sgClearedAt&&typeof prevData.sgClearedAt==="object")?Object.assign({},prevData.sgClearedAt):{};
+  FORM_SIG_KEYS.forEach(k=>{
+    if(data.sg[k]){
+      delete cleared[k];
+    }else if(typeof SG!=="undefined"&&SG[k]&&SG[k].userCleared){
+      cleared[k]=nowTs;
+    }else if(prevData&&prevData.sg&&prevData.sg[k]){
+      data.sg[k]=prevData.sg[k];
+      delete cleared[k];
+    }
+  });
+  if(Object.keys(cleared).length)data.sgClearedAt=cleared;
+  else delete data.sgClearedAt;
+  if(data.ackPhoto){
+    delete data.ackPhotoClearedAt;
+  }else if(state.ackPhotoClearedByUser){
+    data.ackPhotoClearedAt=nowTs;
+  }else if(prevData&&prevData.ackPhoto){
+    data.ackPhoto=prevData.ackPhoto;
+    if(prevData.ackPhotoAt)data.ackPhotoAt=prevData.ackPhotoAt;
+    delete data.ackPhotoClearedAt;
+  }else if(prevData&&prevData.ackPhotoClearedAt){
+    data.ackPhotoClearedAt=prevData.ackPhotoClearedAt;
+  }
+  return data;
 }
 function autoSaveDraft(){
   if(formLocked||isApplyingProgrammatically||view!=="form")return;
@@ -1846,7 +1895,14 @@ function autoSaveDraft(){
   const prev=editingId&&load().find(r=>r.id===editingId);
   if(prev&&isLocked(prev.data))return;
   const data=collect();
-  if(!hasMeaningfulDraftContent(data))return;
+  if(!hasMeaningfulDraftContent(data)){
+    if(!editingId&&data.sg&&Object.keys(data.sg).some(k=>Boolean(data.sg[k]))){
+      setAutoDraftStatus("ℹ️ Ilagay muna ang Truck plate number o buksan ang truck sa Pre-Register bago ma-save ang pirma.");
+    }
+    return;
+  }
+  const draftTs=Date.now();
+  preserveExistingMedia(data,prev&&prev.data,draftTs);
   data.doc=(prev&&prev.data&&prev.data.doc)||loadDoc();
   if(prev&&prev.data){
     if(prev.data.preReg)data.preReg=true;
@@ -1862,7 +1918,6 @@ function autoSaveDraft(){
   else data.stage="ongoing";
   const dev=$("#badge").classList.contains("ng");
   let list=load();
-  const draftTs=Date.now();
   let savedRec=null;
   if(editingId&&list.some(r=>r.id===editingId)){
     list=list.map(r=>{
@@ -1895,12 +1950,45 @@ function scheduleAutoDraftSave(){
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null;autoSaveDraft()}});
 window.addEventListener("pagehide",()=>{if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null;autoSaveDraft()}});
-function save(){
+let isSubmittingForm=false;
+let appConfirmResolve=null;
+function closeConfirmModal(result){
+  const m=$("#appConfirmModal");
+  if(m)m.hidden=true;
+  const fn=appConfirmResolve;
+  appConfirmResolve=null;
+  if(typeof fn==="function")fn(Boolean(result));
+}
+function showConfirmModal(opts){
+  const o=(typeof opts==="string")?{message:opts}:(opts||{});
+  const m=$("#appConfirmModal"),t=$("#appConfTitle"),msg=$("#appConfMsg"),ok=$("#appConfOk"),can=$("#appConfCancel");
+  if(!m||!ok||!msg)return Promise.resolve(true);
+  if(appConfirmResolve){try{appConfirmResolve(false)}catch(_){}appConfirmResolve=null;}
+  if(t)t.textContent=o.title||"Confirm";
+  msg.textContent=o.message||"";
+  ok.textContent=o.okText||"Confirm";
+  ok.className=o.danger?"danger":"";
+  if(can)can.textContent=o.cancelText||"Cancel";
+  m.hidden=false;
+  return new Promise(res=>{
+    appConfirmResolve=res;
+    setTimeout(()=>{try{ok.focus()}catch(_){}},20);
+  });
+}
+if($("#appConfOk"))$("#appConfOk").onclick=()=>closeConfirmModal(true);
+if($("#appConfCancel"))$("#appConfCancel").onclick=()=>closeConfirmModal(false);
+if($("#appConfCloseX"))$("#appConfCloseX").onclick=()=>closeConfirmModal(false);
+if($("#appConfirmModal"))$("#appConfirmModal").addEventListener("click",e=>{if(e.target===$("#appConfirmModal"))closeConfirmModal(false)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#appConfirmModal")&&!$("#appConfirmModal").hidden)closeConfirmModal(false)});
+async function save(){
+  if(isSubmittingForm)return;
   if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}
   const prev=editingId&&load().find(r=>r.id===editingId);
   if(formLocked||(prev&&isLocked(prev.data))){toast("🔒 Locked: Hindi na maaaring i-edit ang nakumpletong report.",3500);return}
   if(needType(true))return;
+  const saveTs=Date.now();
   const data=collect();
+  preserveExistingMedia(data,prev&&prev.data,saveTs);
   delete data.autoDraft;
   data.doc=(prev&&prev.data&&prev.data.doc)||loadDoc();
   if(prev&&prev.data){
@@ -1917,9 +2005,10 @@ function save(){
   const willLock=miss.length===0;
   if(willLock){
     const msg="Kumpleto na ang lahat ng required details ng report na ito.\n\nKapag na-submit ito, MA-LO-LOCK na ang report bilang read-only at hindi na maaaring i-edit (Admin/QA PIN ang kailangan para ma-unlock).\n\nItuloy ang pag-submit at pag-lock?";
-    if(!confirm(msg))return;
+    const confirmed=await showConfirmModal({title:"Submit & Lock Completed Report?",message:msg,okText:"✓ Submit & Lock",cancelText:"Cancel"});
+    if(!confirmed)return;
     data.locked=true;
-    data.lockedAt=Date.now();
+    data.lockedAt=saveTs;
     delete data.unlockedAt;
   }else{
     data.locked=false;
@@ -1927,22 +2016,72 @@ function save(){
   }
   const cb=$("#conflictBanner");
   if(cb&&!cb.hidden){
-    if(!confirm("Na-update ng ibang device ang record na ito. Sigurado ka bang i-o-overwrite mo ang changes nila?"))return;
+    const overwrite=await showConfirmModal({title:"⚠️ Concurrent Edit Detected",message:"Na-update ng ibang device ang record na ito. Sigurado ka bang i-o-overwrite mo ang changes nila?",okText:"Overwrite & Submit",cancelText:"Cancel",danger:true});
+    if(!overwrite)return;
   }
-  const dev=$("#badge").classList.contains("ng");let list=load();
-  const saveTs=Date.now();
-  if(editingId&&list.some(r=>r.id===editingId)){list=list.map(r=>r.id===editingId?{id:r.id,ts:r.ts,updatedAt:saveTs,dev,data}:r);editingBaseUpdatedAt=saveTs}
-  else{list.unshift({id:"r"+saveTs,ts:saveTs,updatedAt:saveTs,dev,data});editingBaseUpdatedAt=saveTs}
-  const ok=store(list);
-  if(ok){
-    if(willLock)toast(`${data.f.plate} finalized & locked (complete)`);
-    else if(isDone(data))toast(`${data.f.plate} saved as Dispatched (editable pa — ${miss.length} kulang bago mag-lock)`,3800);
-    else toast(`${data.f.plate} saved as Ongoing Loading (pwedeng balikan sa Pre-Register & Ongoing)`,3500);
-  }else{
-    toast("Could not save in this browser");
+  const saveBtn=$("#saveBtn");
+  isSubmittingForm=true;
+  if(saveBtn){saveBtn.disabled=true;saveBtn.textContent="⏳ Submitting..."}
+  try{
+    const dev=$("#badge").classList.contains("ng");let list=load();
+    let savedRec=null;
+    if(editingId&&list.some(r=>r.id===editingId)){
+      list=list.map(r=>{
+        if(r.id!==editingId)return r;
+        savedRec={id:r.id,ts:r.ts,updatedAt:saveTs,dev,data};
+        return savedRec;
+      });
+      editingBaseUpdatedAt=saveTs;
+    }else{
+      savedRec={id:"r"+saveTs,ts:saveTs,updatedAt:saveTs,dev,data};
+      list.unshift(savedRec);
+      editingBaseUpdatedAt=saveTs;
+    }
+    let savedLocally=false;
+    try{localStorage.setItem(KEY,JSON.stringify(list));savedLocally=true}catch(_){savedLocally=false}
+    let syncedCloud=false;
+    let syncErr=null;
+    if(window.mhcIssuingSync&&typeof window.mhcIssuingSync.pushNow==="function"){
+      syncedCloud=await window.mhcIssuingSync.pushNow(savedLocally?{waitIfBusy:true}:{waitIfBusy:true,overrideRecords:list});
+      if(!syncedCloud&&typeof window.mhcIssuingSync.getLastError==="function"){
+        syncErr=window.mhcIssuingSync.getLastError();
+      }
+    }
+    if(savedLocally||syncedCloud){
+      formDirtyByUser=false;
+      setAutoDraftStatus("");
+      if(willLock&&syncedCloud){
+        toast(`✓ ${data.f.plate} submitted & locked (Cloud synced)`,3800);
+      }else if(willLock&&!savedLocally&&syncedCloud){
+        toast(`✓ ${data.f.plate} submitted to Cloud (browser storage full)`,4200);
+      }else if(willLock){
+        toast(`⚠️ ${data.f.plate} saved locally — syncing to Cloud...`,4200);
+      }else if(!savedLocally&&syncedCloud){
+        toast(`✓ ${data.f.plate} saved to Cloud (browser storage full)`,4200);
+      }else if(isDone(data)){
+        toast(`${data.f.plate} saved as Dispatched${syncedCloud?" (Cloud synced)":" — syncing to Cloud..."} (editable pa — ${miss.length} kulang bago mag-lock)`,4000);
+      }else{
+        toast(`${data.f.plate} saved as Ongoing Loading${syncedCloud?" (Cloud synced)":" — syncing to Cloud..."} (pwedeng balikan sa Pre-Register & Ongoing)`,3600);
+      }
+      if(willLock&&savedRec){
+        editingId=savedRec.id;
+        editingBaseUpdatedAt=saveTs;
+        if(cb)cb.hidden=true;
+        apply(savedRec.data);
+        setFormLocked(true,savedRec);
+        scrollTo({top:0,behavior:"smooth"});
+      }else{
+        fresh();
+      }
+      renderRecs();
+    }else{
+      const reason=(syncErr&&syncErr.error)?syncErr.error:"Check internet connection / browser storage";
+      toast(`❌ Hindi na-submit: ${reason}`,5000);
+    }
+  }finally{
+    isSubmittingForm=false;
+    if(saveBtn){saveBtn.textContent="Submit";saveBtn.disabled=formLocked}
   }
-  if(ok){formDirtyByUser=false;setAutoDraftStatus("");fresh();}
-  renderRecs();
 }
 function fresh(){if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}formDirtyByUser=false;setAutoDraftStatus("");editingId=null;editingBaseUpdatedAt=0;typeWarned=false;const cb=$("#conflictBanner");if(cb)cb.hidden=true;apply({type:"",rows:Array.from({length:5},()=>({})),f:{date:ymd(new Date())}});setFormLocked(false)}
 
@@ -2099,7 +2238,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.del!==undefined){if(formLocked)return;readRows();state.rows.splice(+t.dataset.del,1);renderRows();update();if(t.closest("#viewForm"))scheduleAutoDraftSave()}
   if(t.dataset.open){const r=load().find(x=>x.id===t.dataset.open);if(r){if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}formDirtyByUser=false;setAutoDraftStatus("");editingId=r.id;editingBaseUpdatedAt=Number(r.updatedAt||r.ts||0);if($("#conflictBanner"))$("#conflictBanner").hidden=true;apply(r.data);const lk=isLocked(r.data);setFormLocked(lk,r);setView("form");renderRecs();scrollTo({top:0,behavior:"smooth"});if(lk)toast("🔒 Read-only mode: Hindi na maaaring i-edit ang report na ito.",3500)}}
   if(t.dataset.pdf){const r=load().find(x=>x.id===t.dataset.pdf);if(r)previewSinglePdf(r)}
-  if(t.dataset.rm){const target=load().find(x=>x.id===t.dataset.rm);if(target&&isLocked(target.data)){toast("🔒 Locked: Gamitin ang Admin/QA Reset Records kung kailangan.",3500);return}if(confirm("Delete this record?")){markDeleted(t.dataset.rm);store(load().filter(x=>x.id!==t.dataset.rm));if(editingId===t.dataset.rm){editingId=null;setFormLocked(false)}renderRecs()}}
+  if(t.dataset.rm){const rmId=t.dataset.rm;const target=load().find(x=>x.id===rmId);if(target&&isLocked(target.data)){toast("🔒 Locked: Gamitin ang Admin/QA Reset Records kung kailangan.",3500);return}const rmPlate=(target&&target.data&&target.data.f&&target.data.f.plate)||"this record";showConfirmModal({title:"Delete Record?",message:`Sigurado ka bang buburahin ang ${rmPlate}?`,okText:"Delete",cancelText:"Cancel",danger:true}).then(ok=>{if(!ok)return;markDeleted(rmId);store(load().filter(x=>x.id!==rmId));if(editingId===rmId){editingId=null;setFormLocked(false)}renderRecs()})}
 });
 function addRows(n){if(formLocked)return;readRows();for(let k=0;k<n;k++)state.rows.push({});renderRows();update()}
 $("#addRow").onclick=()=>{if(formLocked)return;addRows(1);const r=document.querySelectorAll("#tP tbody tr");r[r.length-1].querySelector("input").focus()};
@@ -2405,18 +2544,25 @@ function initPad(box){
   const k=box.dataset.pad,cv=box.querySelector("canvas");
   cv.width=600;cv.height=300;
   const c=cv.getContext("2d");c.lineWidth=3;c.lineCap="round";c.lineJoin="round";c.strokeStyle="#111";
-  const o={cv,c,dirty:false};SG[k]=o;
+  const o={cv,c,dirty:false,canvasReady:true,dataUrl:"",loadSeq:0,userCleared:false};SG[k]=o;
   let drawing=false,last=null,lastTap=null,tapSaveTimer=null;
-  let downTime=0,startX=0,startY=0,maxDist=0,preSnap=null,preDirty=false,preHas=false,preNote="";
+  let downTime=0,startX=0,startY=0,maxDist=0,preSnap=null,preDirty=false,preHas=false,preNote="",preDataUrl="",preUserCleared=false;
   const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
   cv.addEventListener("pointerdown",e=>{
     if(formLocked&&box.closest("#viewForm"))return;
     if(e.pointerType==="mouse"&&e.button!==0)return;
     e.preventDefault();
     try{cv.setPointerCapture(e.pointerId)}catch(err){}
+    isSigningPad=true;
+    if(box.closest("#viewForm"))formDirtyByUser=true;
+    o.loadSeq++;
+    o.canvasReady=true;
+    o.userCleared=false;
     preSnap=c.getImageData(0,0,cv.width,cv.height);
     preDirty=o.dirty;
     preHas=box.classList.contains("has");
+    preDataUrl=o.dataUrl||"";
+    preUserCleared=o.userCleared;
     preNote=(k==="insp"||k==="chk")?(($("#"+k+"SigNote")||{}).textContent||""):"";
     downTime=Date.now();startX=e.clientX;startY=e.clientY;maxDist=0;
     drawing=true;last=pos(e);
@@ -2432,14 +2578,19 @@ function initPad(box){
     const p=pos(e);c.beginPath();c.moveTo(last.x,last.y);c.lineTo(p.x,p.y);c.stroke();last=p;
   });
   const end=e=>{
+    isSigningPad=false;
     if(!drawing)return;
     drawing=false;
     const now=Date.now();
-    const isQuickTap=maxDist<=14&&(now-downTime)<=320;
+    const tapDist=preDirty?5:6;
+    const isQuickTap=maxDist<=tapDist&&(now-downTime)<=220;
     if(isQuickTap&&lastTap&&(now-lastTap.time)<=400&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=48){
       if(tapSaveTimer){clearTimeout(tapSaveTimer);tapSaveTimer=null}
       c.putImageData(lastTap.snap,0,0);
       o.dirty=lastTap.wasDirty;
+      o.dataUrl=lastTap.prevDataUrl||"";
+      o.userCleared=Boolean(lastTap.prevUserCleared);
+      o.canvasReady=true;
       box.classList.toggle("has",lastTap.wasHas);
       if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,lastTap.prevNote);
       if(typeof updateCompleteness==="function")updateCompleteness();
@@ -2447,9 +2598,10 @@ function initPad(box){
       openSigZoom(k);
       return;
     }
+    o.dataUrl=o.cv.toDataURL("image/png");
     if(isQuickTap){
       if(tapSaveTimer){clearTimeout(tapSaveTimer);tapSaveTimer=null}
-      const tapObj={time:now,x:e.clientX,y:e.clientY,snap:preSnap,wasDirty:preDirty,wasHas:preHas,prevNote:preNote};
+      const tapObj={time:now,x:e.clientX,y:e.clientY,snap:preSnap,wasDirty:preDirty,wasHas:preHas,prevDataUrl:preDataUrl,prevUserCleared:preUserCleared,prevNote:preNote};
       lastTap=tapObj;
       tapSaveTimer=setTimeout(()=>{
         if(lastTap===tapObj){
@@ -2464,17 +2616,60 @@ function initPad(box){
     if(box.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave();
   };
   cv.addEventListener("pointerup",end);
-  cv.addEventListener("pointercancel",()=>{drawing=false;if(tapSaveTimer){clearTimeout(tapSaveTimer);tapSaveTimer=null}lastTap=null});
+  cv.addEventListener("pointercancel",()=>{
+    isSigningPad=false;
+    if(tapSaveTimer){clearTimeout(tapSaveTimer);tapSaveTimer=null}
+    lastTap=null;
+    if(drawing){
+      drawing=false;
+      o.dataUrl=o.cv.toDataURL("image/png");
+      if(box.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave();
+    }
+  });
 }
-function clearPad(k){const o=SG[k];if(!o)return;o.c.clearRect(0,0,o.cv.width,o.cv.height);o.dirty=false;o.cv.parentNode.classList.remove("has");if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"");if(typeof updateCompleteness==="function")updateCompleteness()}
+function clearPad(k,byUser=false){
+  const o=SG[k];if(!o)return;
+  o.loadSeq=(o.loadSeq||0)+1;
+  o.c.clearRect(0,0,o.cv.width,o.cv.height);
+  o.dirty=false;
+  o.canvasReady=true;
+  o.dataUrl="";
+  o.userCleared=Boolean(byUser);
+  o.cv.parentNode.classList.remove("has");
+  if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"");
+  if(typeof updateCompleteness==="function")updateCompleteness();
+}
 function setPad(k,url){
-  clearPad(k);if(!url)return;
-  const o=SG[k],img=new Image();
-  img.onload=()=>{const scale=Math.min(o.cv.width/img.width,o.cv.height/img.height);const w=img.width*scale,h=img.height*scale;o.c.drawImage(img,(o.cv.width-w)/2,(o.cv.height-h)/2,w,h);o.dirty=true;o.cv.parentNode.classList.add("has");if(typeof updateCompleteness==="function")updateCompleteness()};
+  clearPad(k,false);if(!url)return;
+  const o=SG[k];if(!o)return;
+  const seq=++o.loadSeq;
+  o.dataUrl=url;
+  o.dirty=true;
+  o.canvasReady=false;
+  o.userCleared=false;
+  o.cv.parentNode.classList.add("has");
+  if(typeof updateCompleteness==="function")updateCompleteness();
+  const img=new Image();
+  img.onload=()=>{
+    if(seq!==o.loadSeq)return;
+    const scale=Math.min(o.cv.width/img.width,o.cv.height/img.height);
+    const w=img.width*scale,h=img.height*scale;
+    o.c.clearRect(0,0,o.cv.width,o.cv.height);
+    o.c.drawImage(img,(o.cv.width-w)/2,(o.cv.height-h)/2,w,h);
+    o.canvasReady=true;
+    o.dirty=true;
+    o.cv.parentNode.classList.add("has");
+    if(typeof updateCompleteness==="function")updateCompleteness();
+  };
+  img.onerror=()=>{
+    if(seq!==o.loadSeq)return;
+    o.dirty=true;
+    o.cv.parentNode.classList.add("has");
+  };
   img.src=url;
 }
 document.querySelectorAll("[data-pad]").forEach(initPad);
-document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>{if(formLocked&&b.closest("#viewForm"))return;clearPad(b.dataset.clr);if(b.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave()});
+document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>{if(formLocked&&b.closest("#viewForm"))return;clearPad(b.dataset.clr,true);if(b.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave()});
 
 /* ---- enlarged signature modal ---- */
 let sigZoomKey=null,sigZoomHasInk=false,sigZoomDrawing=false,sigZoomHistory=[],sigZoomPrevOverflow="";
@@ -2529,7 +2724,19 @@ function openSigZoom(k){
   if(ag){ag.textContent=meta.agree||"";ag.hidden=!meta.agree;}
   zCtx.clearRect(0,0,zCv.width,zCv.height);
   zCtx.lineWidth=6;zCtx.lineCap="round";zCtx.lineJoin="round";zCtx.strokeStyle="#111";zCtx.fillStyle="#111";
-  if(o.dirty){
+  if(o.dirty&&!o.canvasReady&&o.dataUrl){
+    sigZoomHasInk=true;
+    const zi=new Image();
+    zi.onload=()=>{
+      if(sigZoomKey!==k||sigZoomDrawing)return;
+      const scale=Math.min(zCv.width/zi.width,zCv.height/zi.height);
+      const w=zi.width*scale,h=zi.height*scale;
+      zCtx.clearRect(0,0,zCv.width,zCv.height);
+      zCtx.imageSmoothingEnabled=true;zCtx.imageSmoothingQuality="high";
+      zCtx.drawImage(zi,(zCv.width-w)/2,(zCv.height-h)/2,w,h);
+    };
+    zi.src=o.dataUrl;
+  }else if(o.dirty){
     zCtx.imageSmoothingEnabled=true;zCtx.imageSmoothingQuality="high";
     zCtx.drawImage(o.cv,0,0,zCv.width,zCv.height);
     sigZoomHasInk=true;
@@ -2555,16 +2762,20 @@ function saveSigZoom(){
   const box=o.cv.parentNode;
   if(formLocked&&box&&box.closest("#viewForm")){closeSigZoom();return}
   if(sigZoomHasInk){
+    o.loadSeq=(o.loadSeq||0)+1;
     o.c.clearRect(0,0,o.cv.width,o.cv.height);
     o.c.imageSmoothingEnabled=true;
     o.c.imageSmoothingQuality="high";
     o.c.drawImage(zCv,0,0,o.cv.width,o.cv.height);
     o.dirty=true;
+    o.canvasReady=true;
+    o.userCleared=false;
+    o.dataUrl=o.cv.toDataURL("image/png");
     if(box)box.classList.add("has");
     if(typeof setSigAutoNote==="function"&&(k==="insp"||k==="chk"))setSigAutoNote(k,"");
     if(typeof updateCompleteness==="function")updateCompleteness();
   }else{
-    clearPad(k);
+    clearPad(k,true);
   }
   if(box&&box.closest("#viewForm")&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave();
   const savedInk=sigZoomHasInk;
@@ -2732,7 +2943,7 @@ function applyRegisteredSigFor(padKey,name,showToast){
     if(showToast)toast(`Registered signature applied for ${rec.name}`);
     return true;
   }
-  clearPad(padKey);
+  clearPad(padKey,!isApplyingProgrammatically);
   setSigAutoNote(padKey,"");
   return false;
 }
@@ -2785,14 +2996,14 @@ function bindCombo(selId,inpId,role,padKey){
       inp.hidden=false;
       sel.classList.add("noprint");
       if(list.includes(inp.value.trim()))inp.value="";
-      clearPad(padKey);
+      clearPad(padKey,!isApplyingProgrammatically);
       inp.focus();
     }else{
       inp.value=sel.value;
       inp.hidden=true;
       sel.classList.remove("noprint");
       if(sel.value)applyRegisteredSigFor(padKey,sel.value,true);
-      else clearPad(padKey);
+      else clearPad(padKey,!isApplyingProgrammatically);
     }
   });
   inp.addEventListener("change",()=>{
@@ -3154,7 +3365,7 @@ window.mhcIssuingApplyCloud=()=>{
       if(cb)cb.hidden=true;
       setFormLocked(false);
     }else if(!formLocked&&editingBaseUpdatedAt>0&&Number(cur.updatedAt||0)>editingBaseUpdatedAt){
-      if(!formDirtyByUser&&!sigZoomKey){
+      if(!formDirtyByUser&&!sigZoomKey&&!isSigningPad){
         apply(cur.data);
         editingBaseUpdatedAt=Number(cur.updatedAt||cur.ts||0);
         setFormLocked(isLocked(cur.data),cur);
@@ -3194,6 +3405,7 @@ function renderAckPhoto(){
 function setAckPhoto(dataUrl,isoTs){
   state.ackPhoto=dataUrl||"";
   state.ackPhotoAt=dataUrl?(isoTs||new Date().toISOString()):"";
+  if(dataUrl)state.ackPhotoClearedByUser=false;
   renderAckPhoto();
   if(!isApplyingProgrammatically&&typeof scheduleAutoDraftSave==="function")scheduleAutoDraftSave();
 }
@@ -3259,7 +3471,7 @@ function handleAckFile(e){
 }
 if($("#btnAckCam"))$("#btnAckCam").onclick=()=>openCamera("environment");
 if($("#btnAckUpload"))$("#btnAckUpload").onclick=()=>$("#ackFilePick").click();
-if($("#btnAckClear"))$("#btnAckClear").onclick=()=>{if(confirm("Remove the trucker acknowledgement photo?")){setAckPhoto("","");if($("#ackFileCam"))$("#ackFileCam").value="";if($("#ackFilePick"))$("#ackFilePick").value="";}};
+if($("#btnAckClear"))$("#btnAckClear").onclick=()=>{if(confirm("Remove the trucker acknowledgement photo?")){state.ackPhotoClearedByUser=true;setAckPhoto("","");if($("#ackFileCam"))$("#ackFileCam").value="";if($("#ackFilePick"))$("#ackFilePick").value="";}};
 if($("#ackFileCam"))$("#ackFileCam").addEventListener("change",handleAckFile);
 if($("#ackFilePick"))$("#ackFilePick").addEventListener("change",handleAckFile);
 if($("#camSnap"))$("#camSnap").onclick=()=>{
@@ -3344,7 +3556,15 @@ function savePreReg(openAfter){
     saved={id:list[idx].id,ts:list[idx].ts,updatedAt:Date.now(),dev,data:merged};
     list[idx]=saved;
     if(!store(list)){toast("Could not save in this browser");return}
-    if(editingId===savedId){apply(saved.data);setFormLocked(isLocked(saved.data),saved);}
+    if(editingId===savedId){
+      if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}
+      formDirtyByUser=false;
+      setAutoDraftStatus("");
+      editingBaseUpdatedAt=Number(saved.updatedAt||saved.ts||0);
+      if($("#conflictBanner"))$("#conflictBanner").hidden=true;
+      apply(saved.data);
+      setFormLocked(isLocked(saved.data),saved);
+    }
     toast(`Updated ${plate} (${stage==="ongoing"?"Ongoing Loading":"Pre-Registered"}) ✓`);
   }else{
     savedId="r"+Date.now();
@@ -3373,7 +3593,12 @@ function savePreReg(openAfter){
   renderRecs();
   renderPreReg();
   if(openAfter&&saved){
+    if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}
+    formDirtyByUser=false;
+    setAutoDraftStatus("");
     editingId=saved.id;
+    editingBaseUpdatedAt=Number(saved.updatedAt||saved.ts||0);
+    if($("#conflictBanner"))$("#conflictBanner").hidden=true;
     apply(saved.data);
     setFormLocked(isLocked(saved.data),saved);
     setView("form");
@@ -3419,7 +3644,15 @@ function startLoadingPreReg(id){
   r.data.stage="ongoing";
   r.updatedAt=Date.now();
   if(!store(list)){toast("Could not save in this browser");return}
-  if(editingId===id){apply(r.data);setFormLocked(isLocked(r.data),r);}
+  if(editingId===id){
+    if(autoDraftTimer){clearTimeout(autoDraftTimer);autoDraftTimer=null}
+    formDirtyByUser=false;
+    setAutoDraftStatus("");
+    editingBaseUpdatedAt=Number(r.updatedAt||r.ts||0);
+    if($("#conflictBanner"))$("#conflictBanner").hidden=true;
+    apply(r.data);
+    setFormLocked(isLocked(r.data),r);
+  }
   renderRecs();
   renderPreReg();
   toast(`▶ Started loading for ${(r.data.f&&r.data.f.plate)||"truck"} (${fmt12(r.data.t.time1)})`);
@@ -3430,7 +3663,7 @@ function renderPreReg(){
   const all=load(),today=ymd(new Date());
   const byUpd=(a,b)=>(Number(b.updatedAt||0)||tsOf(b))-(Number(a.updatedAt||0)||tsOf(a));
   const active=all.filter(r=>!isDone(r.data)).sort(byUpd);
-  const doneToday=all.filter(r=>isDone(r.data)&&dkey(r)===today).sort(byUpd);
+  const doneToday=all.filter(r=>isDispatchedToday(r,today)).sort(byUpd);
   const preCnt=active.filter(r=>truckStage(r.data)==="prereg").length;
   const ongCnt=active.length-preCnt;
   if($("#prCntAll"))$("#prCntAll").textContent=active.length;
@@ -3475,7 +3708,8 @@ function renderPreReg(){
   if(tbDone){
     tbDone.innerHTML=doneToday.map(r=>{
       const f=r.data.f||{},lk=isLocked(r.data);
-      return `<tr><td>${esc(hhmm(r))}</td><td>${esc(r.data.type||"—")}</td><td><strong>${esc(f.plate||"No plate")}</strong></td><td>${esc(f.trucker||"—")}</td><td>${esc(f.dest||"—")}</td><td>${esc(f.dr||"—")}</td><td>${tags(r)}</td><td class="noprint"><span class="actions"><button type="button" class="ghost" data-open="${r.id}">${lk?"View":"Open"}</button><button type="button" class="ghost" data-pdf="${r.id}">PDF</button></span></td></tr>`;
+      const tmCell=dkey(r)!==today?`${esc(dkey(r))}<div class="note">${esc(hhmm(r))}</div>`:esc(hhmm(r));
+      return `<tr><td>${tmCell}</td><td>${esc(r.data.type||"—")}</td><td><strong>${esc(f.plate||"No plate")}</strong></td><td>${esc(f.trucker||"—")}</td><td>${esc(f.dest||"—")}</td><td>${esc(f.dr||"—")}</td><td>${tags(r)}</td><td class="noprint"><span class="actions"><button type="button" class="ghost" data-open="${r.id}">${lk?"View":"Open"}</button><button type="button" class="ghost" data-pdf="${r.id}">PDF</button></span></td></tr>`;
     }).join("");
   }
   const doneEmpty=$("#prDoneEmpty");
@@ -3504,6 +3738,6 @@ if($("#editBackPreRegBtn"))$("#editBackPreRegBtn").onclick=()=>{setView("prereg"
 
 state.rows=Array.from({length:5},()=>({}));renderRows();fresh();resetPreRegForm();renderRecs();updatePreRegNavCount();applyDoc();setView("form");
 </script>
-<script src="cloud-sync.js?v=10"></script>
+<script src="cloud-sync.js?v=12"></script>
 </body>
 </html>
